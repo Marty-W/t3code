@@ -6,7 +6,7 @@ import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import {
   LARGE_MARKDOWN_CHUNK_MAX_CHARS,
@@ -31,9 +31,20 @@ import {
   resolveMarkdownLinkPresentation,
 } from "../../lib/markdownLinks";
 import { AppText as Text } from "../../components/ui/AppText";
+import * as Dialog from "../../components/ui/Dialog";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListSection } from "../../components/ui/ListSection";
+import { Sheet } from "../../components/ui/Sheet";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useMarkdownImageSource } from "../../native/useMarkdownImageSource";
+import {
+  buildFileCommentTarget,
+  nextReviewSheetId,
+  reviewCommentSelectionScope,
+  setReviewCommentTarget,
+} from "../review/reviewCommentSelection";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import {
   SelectableMarkdownText,
@@ -45,6 +56,11 @@ import {
   resolveMarkdownFileLinkPath,
   resolveWorkspaceFilePath,
 } from "./filePath";
+import {
+  computeMarkdownChunkStartLines,
+  findMarkdownFileAnnotationMatches,
+  type MarkdownFileAnnotationMatch,
+} from "./markdownFileAnnotation";
 import { SourceFileSurface } from "./SourceFileSurface";
 
 interface MarkdownPreviewStyles {
@@ -100,9 +116,19 @@ export function FileMarkdownPreview(props: {
 }) {
   const navigation = useNavigation();
   const gt = useGT();
+  const [sheetId] = useState(nextReviewSheetId);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [expandedFile, setExpandedFile] = useState<FilePreviewSource | null>(null);
   const [expandedVideo, setExpandedVideo] = useState<VideoPreviewSource | null>(null);
+  const [passageSelection, setPassageSelection] = useState<{
+    readonly markdown: string;
+    readonly matches: ReadonlyArray<MarkdownFileAnnotationMatch>;
+  } | null>(null);
+  if (passageSelection !== null && passageSelection.markdown !== props.markdown) {
+    setPassageSelection(null);
+  }
+  const passageChoices =
+    passageSelection?.markdown === props.markdown ? passageSelection.matches : [];
   const handlePullToRefresh = async () => {
     if (!props.onRefresh) {
       return;
@@ -237,12 +263,61 @@ export function FileMarkdownPreview(props: {
     if (!openMedia(href)) void tryOpenWebLink(href, "markdown-link");
   };
 
+  const openAnnotationSheet = (match: MarkdownFileAnnotationMatch) => {
+    if (props.threadId === null) {
+      return;
+    }
+    setPassageSelection(null);
+    const target = buildFileCommentTarget({
+      filePath: props.relativePath,
+      contents: props.markdown,
+      startLine: match.startLine,
+      endLine: match.endLine,
+    });
+    const scope = reviewCommentSelectionScope(
+      sheetId,
+      scopedThreadKey(props.environmentId, props.threadId),
+      { id: target.sectionId, content: props.markdown },
+    );
+    if (scope === null) {
+      return;
+    }
+    setReviewCommentTarget(scope, target);
+    navigation.navigate("ThreadReviewComment", {
+      environmentId: props.environmentId,
+      threadId: props.threadId,
+    });
+  };
+  const handleAnnotateSelection = (
+    selectedText: string,
+    chunkText: string,
+    chunkStartLine: number,
+  ) => {
+    if (props.threadId === null || !selectedText.trim()) {
+      return;
+    }
+    const matches = findMarkdownFileAnnotationMatches(chunkText, chunkStartLine, selectedText);
+    if (matches.length === 0) {
+      Dialog.alert(
+        gt("Unable to locate passage"),
+        gt("Select more surrounding text to annotate this passage accurately."),
+      );
+      return;
+    }
+    if (matches.length === 1) {
+      openAnnotationSheet(matches[0]!);
+      return;
+    }
+    setPassageSelection({ markdown: props.markdown, matches });
+  };
+
   const refreshControl = props.onRefresh ? (
     <RefreshControl refreshing={isPullRefreshing} onRefresh={() => void handlePullToRefresh()} />
   ) : undefined;
-  const renderMarkdown = (markdown: string) => (
+  const annotateLabel = gt("Annotate", { $context: "verb, annotate selected text" });
+  const renderMarkdown = (renderedMarkdown: string, chunkText: string, chunkStartLine: number) => (
     <SelectableMarkdownText
-      markdown={markdown}
+      markdown={renderedMarkdown}
       fileEmbedLabel={(href) =>
         markdownFileEmbedLabel(
           href,
@@ -255,6 +330,13 @@ export function FileMarkdownPreview(props: {
           false,
         )
       }
+      {...(props.threadId !== null
+        ? {
+            citeLabel: annotateLabel,
+            onCiteText: (selectedText: string) =>
+              handleAnnotateSelection(selectedText, chunkText, chunkStartLine),
+          }
+        : {})}
       onLinkPress={onLinkPress}
       renderImage={renderImage}
       resolveImageSource={resolveImageSource}
@@ -266,12 +348,41 @@ export function FileMarkdownPreview(props: {
     <>
       <FilePreviewModal source={expandedFile} onRequestClose={() => setExpandedFile(null)} />
       <VideoPreviewModal source={expandedVideo} onRequestClose={() => setExpandedVideo(null)} />
+      {passageChoices.length > 0 && props.threadId !== null ? (
+        <Sheet title={gt("Choose passage")} onClose={() => setPassageSelection(null)}>
+          <ScrollView
+            contentInsetAdjustmentBehavior="automatic"
+            contentContainerStyle={{ padding: 20 }}
+          >
+            <ListSection
+              title={gt("This text appears more than once. Choose the passage you selected.")}
+            >
+              {passageChoices.map((match) => (
+                <ListActionRow
+                  key={`${match.startLine}:${match.endLine}`}
+                  label={
+                    match.startLine === match.endLine
+                      ? gt("Line {line}", { line: match.startLine })
+                      : gt("Lines {start}-{end}", {
+                          start: match.startLine,
+                          end: match.endLine,
+                        })
+                  }
+                  description={match.preview}
+                  onPress={() => openAnnotationSheet(match)}
+                />
+              ))}
+            </ListSection>
+          </ScrollView>
+        </Sheet>
+      ) : null}
     </>
   );
   const markdown = maskMarkdownFrontmatter(props.markdown);
 
   // Only chunks near the viewport mount, so only they pay for the JS rewrites and native parse.
   const { chunks, definitions } = splitMarkdown(markdown);
+  const chunkStartLines = computeMarkdownChunkStartLines(chunks);
   if (chunks.some((chunk) => chunk.text.length > LARGE_MARKDOWN_CHUNK_MAX_CHARS)) {
     return (
       <SourceFileSurface
@@ -297,9 +408,13 @@ export function FileMarkdownPreview(props: {
         recycleItems={false}
         contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 18 }}
         ItemSeparatorComponent={ChunkSeparator}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <View className="mx-auto w-full max-w-[760px]">
-            {renderMarkdown(withMarkdownDefinitions(item.text, definitions))}
+            {renderMarkdown(
+              withMarkdownDefinitions(item.text, definitions),
+              item.text,
+              chunkStartLines[index] ?? 1,
+            )}
           </View>
         )}
       />
