@@ -121,6 +121,7 @@ function codeBlockStartLine(node: Code, rawLines: ReadonlyArray<string>): number
 function buildRenderedTextStream(
   source: string,
   rawLines: ReadonlyArray<string>,
+  maxLineNumber: number,
 ): NormalizedTextStream {
   const stream = createStreamBuilder();
 
@@ -128,12 +129,16 @@ function buildRenderedTextStream(
     if (SKIPPED_NODE_TYPES.has(node.type)) {
       return;
     }
+    const nodeStartLine = node.position?.start.line;
+    if (nodeStartLine !== undefined && nodeStartLine > maxLineNumber) {
+      return;
+    }
     if (node.type === "break") {
-      stream.appendSpace(node.position?.start.line ?? 1);
+      stream.appendSpace(nodeStartLine ?? 1);
       return;
     }
     if (node.type === "text" || node.type === "inlineCode") {
-      stream.appendText(node.value, node.position?.start.line ?? 1);
+      stream.appendText(node.value, nodeStartLine ?? 1);
       return;
     }
     if (node.type === "code") {
@@ -200,6 +205,7 @@ export function findMarkdownFileAnnotationMatches(
   chunkText: string,
   chunkStartLine: number,
   selectedText: string,
+  definitions = "",
 ): ReadonlyArray<MarkdownFileAnnotationMatch> {
   const query = selectedText.trim().replace(/\s+/g, " ");
   if (query.length === 0) {
@@ -208,8 +214,12 @@ export function findMarkdownFileAnnotationMatches(
 
   const source = chunkText.startsWith("\uFEFF") ? chunkText.slice(1) : chunkText;
   const rawLines = source.replace(/\r\n?/g, "\n").split("\n");
+  const parseSource = definitions.length > 0 ? `${source}\n\n${definitions}` : source;
 
-  const astResult = searchNormalizedStream(buildRenderedTextStream(source, rawLines), query);
+  const astResult = searchNormalizedStream(
+    buildRenderedTextStream(parseSource, rawLines, rawLines.length),
+    query,
+  );
   if (astResult.kind === "too-many") {
     return [];
   }

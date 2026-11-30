@@ -176,8 +176,8 @@ for n in root.iter("node"):
 - Open a `t3code-preview://` deep link:
   ```bash
   adb -s emulator-5554 shell am start -a android.intent.action.VIEW \
-  	-d "t3code-preview://connections/new" \
-  	com.t3tools.t3code.preview
+    -d "t3code-preview://connections/new" \
+    com.t3tools.t3code.preview
   ```
 
 Canvas-rendered views such as `resource-id="source-native-code-view"` and `resource-id="review-native-diff-view"` draw code and diff rows directly on an Android Canvas. Their outer bounds appear in `window_dump.xml`, while individual lines do not expose child nodes. Resolve the view's `bounds` first, then tap or long-press at a line offset inside those bounds and confirm the result from the next UI dump and screenshot.

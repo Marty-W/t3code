@@ -37,6 +37,12 @@ vi.mock("react-native", () => ({
   View: ({ children }: { readonly children?: ReactNode }) => <div>{children}</div>,
 }));
 
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 16, left: 0 }),
+}));
+vi.mock("../review/ReviewSelectionActionBar", () => ({
+  ReviewSelectionActionBar: () => null,
+}));
 vi.mock("@legendapp/list/react-native", () => ({
   LegendList: (props: {
     readonly data: ReadonlyArray<{ readonly text: string; readonly lines: number }>;

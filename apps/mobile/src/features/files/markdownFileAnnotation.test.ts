@@ -185,6 +185,23 @@ describe("findMarkdownFileAnnotationMatches", () => {
     expect(findMarkdownFileAnnotationMatches(twentyOneLines, 1, "repeat")).toEqual([]);
   });
 
+  it("resolves reference links using shared link definitions without matching definition lines", () => {
+    const chunk = [
+      "Intro line.",
+      "[Read **the guide**][guide] now.",
+      "Other line.",
+      "Read the guide now.",
+    ].join("\n");
+    const definitions = "[guide]: https://example.com/guide";
+
+    expect(findMarkdownFileAnnotationMatches(chunk, 6, "Read the guide now.", definitions)).toEqual(
+      [
+        { startLine: 7, endLine: 7, preview: "[Read **the guide**][guide] now." },
+        { startLine: 9, endLine: 9, preview: "Read the guide now." },
+      ],
+    );
+  });
+
   it("falls back to raw text matching for raw HTML and returns empty for unmatched or blank selections", () => {
     const chunk = ["<details><summary>Release checklist</summary>", "Body line", "</details>"].join(
       "\n",

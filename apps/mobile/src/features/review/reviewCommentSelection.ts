@@ -1,11 +1,22 @@
 import { useSyncExternalStore } from "react";
+<<<<<<< HEAD
 import { type OrchestrationMessageContext, ReviewCommentContextRecord } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
+=======
+import {
+  COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
+  COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
+  type ComposerContextId,
+  type OrchestrationMessageContext,
+  type ReviewCommentContextRecord,
+} from "@t3tools/contracts";
+>>>>>>> b543c802 (fix(mobile): address review findings for Android file annotations)
 import {
   collectComposerContextReferences,
   formatComposerContextReference,
   replaceComposerContextReferences,
+  sanitizeComposerContextLabel,
 } from "@t3tools/shared/composerContextReferences";
 
 import {
@@ -437,7 +448,54 @@ function parseReviewCommentBlocks(
   return blocks;
 }
 
+<<<<<<< HEAD
 const isReviewCommentContextRecord = Schema.is(ReviewCommentContextRecord);
+=======
+const TRUNCATION_MARKER = "\n...[truncated]";
+
+function clampReviewField(value: string, max: number): string {
+  if (value.length <= max) return value;
+  let end = Math.max(0, max - TRUNCATION_MARKER.length);
+  const last = value.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return `${value.slice(0, end)}${TRUNCATION_MARKER}`;
+}
+
+export function buildReviewCommentContextRecord(
+  target: ReviewCommentTarget,
+  comment: string,
+  contextId: ComposerContextId,
+): ReviewCommentContextRecord {
+  const rangeLabel = clampReviewField(formatReviewSelectedRangeLabel(target), 200);
+  const isFileTarget = target.source === "file";
+  const body = isFileTarget
+    ? getSelectedReviewCommentLines(target)
+        .map((line) => line.content)
+        .join("\n")
+    : formatReviewSelectedDiff(target);
+  const fenceLanguage = (
+    isFileTarget ? (target.fenceLanguage ?? inferFileCommentFenceLanguage(target.filePath)) : "diff"
+  ).slice(0, 64);
+  const basename = target.filePath.split(/[\\/]/).at(-1) ?? target.filePath;
+  const startIndex = Math.max(0, Math.min(target.startIndex, target.endIndex));
+  const endIndex = Math.max(startIndex, Math.max(target.startIndex, target.endIndex));
+  return {
+    version: 1,
+    contextId,
+    kind: "review-comment",
+    label: sanitizeComposerContextLabel(`${basename} ${rangeLabel}`, "review-comment"),
+    sectionId: target.sectionId.slice(0, 255),
+    sectionTitle: clampReviewField(target.sectionTitle, 200),
+    filePath: target.filePath.slice(0, 2_048),
+    startIndex,
+    endIndex,
+    rangeLabel,
+    text: clampReviewField(comment.trim(), COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS),
+    diff: clampReviewField(body, COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS),
+    fenceLanguage,
+  };
+}
+>>>>>>> b543c802 (fix(mobile): address review findings for Android file annotations)
 
 export function formatReviewCommentContext(target: ReviewCommentTarget, comment: string): string {
   if (target.source !== "file") {

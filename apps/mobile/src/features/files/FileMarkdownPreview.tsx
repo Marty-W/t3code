@@ -6,7 +6,8 @@ import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LegendList } from "@legendapp/list/react-native";
 import {
   LARGE_MARKDOWN_CHUNK_MAX_CHARS,
@@ -61,7 +62,9 @@ import {
   findMarkdownFileAnnotationMatches,
   type MarkdownFileAnnotationMatch,
 } from "./markdownFileAnnotation";
+import { ReviewSelectionActionBar } from "../review/ReviewSelectionActionBar";
 import { SourceFileSurface } from "./SourceFileSurface";
+import { useFileCommentSelectionController } from "./useFileCommentSelectionController";
 
 interface MarkdownPreviewStyles {
   readonly nativeTextStyle: NativeMarkdownTextStyle;
@@ -292,11 +295,17 @@ export function FileMarkdownPreview(props: {
     selectedText: string,
     chunkText: string,
     chunkStartLine: number,
+    definitions: string,
   ) => {
     if (props.threadId === null || !selectedText.trim()) {
       return;
     }
-    const matches = findMarkdownFileAnnotationMatches(chunkText, chunkStartLine, selectedText);
+    const matches = findMarkdownFileAnnotationMatches(
+      chunkText,
+      chunkStartLine,
+      selectedText,
+      definitions,
+    );
     if (matches.length === 0) {
       Dialog.alert(
         gt("Unable to locate passage"),
@@ -315,7 +324,12 @@ export function FileMarkdownPreview(props: {
     <RefreshControl refreshing={isPullRefreshing} onRefresh={() => void handlePullToRefresh()} />
   ) : undefined;
   const annotateLabel = gt("Annotate", { $context: "verb, annotate selected text" });
-  const renderMarkdown = (renderedMarkdown: string, chunkText: string, chunkStartLine: number) => (
+  const renderMarkdown = (
+    renderedMarkdown: string,
+    chunkText: string,
+    chunkStartLine: number,
+    definitions: string,
+  ) => (
     <SelectableMarkdownText
       markdown={renderedMarkdown}
       fileEmbedLabel={(href) =>
@@ -334,7 +348,7 @@ export function FileMarkdownPreview(props: {
         ? {
             citeLabel: annotateLabel,
             onCiteText: (selectedText: string) =>
-              handleAnnotateSelection(selectedText, chunkText, chunkStartLine),
+              handleAnnotateSelection(selectedText, chunkText, chunkStartLine, definitions),
           }
         : {})}
       onLinkPress={onLinkPress}
@@ -385,9 +399,11 @@ export function FileMarkdownPreview(props: {
   const chunkStartLines = computeMarkdownChunkStartLines(chunks);
   if (chunks.some((chunk) => chunk.text.length > LARGE_MARKDOWN_CHUNK_MAX_CHARS)) {
     return (
-      <SourceFileSurface
+      <LargeMarkdownSourceFallback
         contents={props.markdown}
+        environmentId={props.environmentId}
         path={props.relativePath}
+        threadId={props.threadId}
         onRefresh={props.onRefresh}
       />
     );
@@ -414,11 +430,47 @@ export function FileMarkdownPreview(props: {
               withMarkdownDefinitions(item.text, definitions),
               item.text,
               chunkStartLines[index] ?? 1,
+              definitions,
             )}
           </View>
         )}
       />
       {modals}
+    </View>
+  );
+}
+
+function LargeMarkdownSourceFallback(props: {
+  readonly contents: string;
+  readonly environmentId: EnvironmentId;
+  readonly path: string;
+  readonly threadId: ThreadId | null;
+  readonly onRefresh?: () => Promise<void> | void;
+}) {
+  const insets = useSafeAreaInsets();
+  const commentSelection = useFileCommentSelectionController({
+    environmentId: props.environmentId,
+    threadId: Platform.OS === "android" ? props.threadId : null,
+    filePath: props.path,
+    contents: props.contents,
+  });
+  return (
+    <View className="relative flex-1">
+      <SourceFileSurface
+        contents={props.contents}
+        path={props.path}
+        selectedLines={commentSelection.selectedLines}
+        onPressLine={commentSelection.onPressLine}
+        onRefresh={props.onRefresh}
+      />
+      {commentSelection.selectionAction ? (
+        <ReviewSelectionActionBar
+          bottomInset={insets.bottom}
+          title={commentSelection.selectionAction.title}
+          onOpenComment={commentSelection.selectionAction.onOpenComment}
+          onClear={commentSelection.clearSelection}
+        />
+      ) : null}
     </View>
   );
 }

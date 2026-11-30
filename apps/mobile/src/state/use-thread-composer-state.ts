@@ -39,6 +39,7 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type EnvironmentId,
   type ModelSelection,
+  type ReviewCommentContextRecord,
   type RuntimeMode,
   type ScopedThreadRef,
   type ThreadId,
@@ -51,12 +52,19 @@ import {
 } from "@t3tools/client-runtime/state/threads";
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
+<<<<<<< HEAD
 import type { UpgradedLegacyContext } from "@t3tools/shared/composerContextLegacy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import { trimMessageText } from "@t3tools/shared/model";
+=======
+import {
+  formatComposerContextReference,
+  restoreAttachmentOnlyBootstrapPrompt,
+  toKindScopedComposerContextId,
+} from "@t3tools/shared/composerContextReferences";
+>>>>>>> b543c802 (fix(mobile): address review findings for Android file annotations)
 import {
   composerContextSendBlockReason,
-  reidentifyComposerContext,
   serializeComposerMessageForServer,
   uploadedComposerContext,
 } from "../lib/composerContext";
@@ -172,6 +180,7 @@ const EMPTY_THREAD_SEQUENCE_ATOM = Atom.make(0);
 export function appendReviewCommentToDraft(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+<<<<<<< HEAD
   readonly draft: UpgradedLegacyContext;
   readonly attachments?: ReadonlyArray<DraftComposerImageAttachment>;
 }): boolean {
@@ -181,6 +190,27 @@ export function appendReviewCommentToDraft(input: {
       threadKey,
       reidentifyComposerContext(input.draft.text, input.draft.records, uuidv4),
     )
+=======
+  readonly record: Omit<ReviewCommentContextRecord, "contextId">;
+  readonly attachments?: ReadonlyArray<DraftComposerImageAttachment>;
+}): void {
+  const threadKey = scopedThreadKey(input.environmentId, input.threadId);
+  const contextId = toKindScopedComposerContextId("review-comment", uuidv4());
+  const record: ReviewCommentContextRecord = {
+    ...input.record,
+    contextId,
+  };
+  const reference = formatComposerContextReference({
+    kind: "review-comment",
+    contextId,
+    label: record.label,
+  });
+  if (
+    !insertComposerDraftContext(threadKey, {
+      text: reference,
+      context: { version: 1, records: [record] },
+    })
+>>>>>>> b543c802 (fix(mobile): address review findings for Android file annotations)
   ) {
     Dialog.alert(
       m(msg("Too many context items")),

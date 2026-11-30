@@ -1,8 +1,14 @@
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
+import {
+  COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
+  EnvironmentId,
+  ReviewCommentContextRecord,
+  ThreadId,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { toKindScopedComposerContextId } from "@t3tools/shared/composerContextReferences";
 
 type ControlPillProps = {
   readonly accessibilityLabel?: string;
@@ -102,7 +108,6 @@ import {
   buildFileCommentTarget,
   clearReviewCommentTarget,
   getReviewCommentSelection,
-  parseReviewInlineComments,
   reviewCommentSelectionScope,
   setReviewCommentTarget,
   type ReviewCommentTarget,
@@ -111,6 +116,7 @@ import { ReviewCommentComposerSheet } from "./ReviewCommentComposerSheet";
 
 const ENVIRONMENT_ID = EnvironmentId.make("env-1");
 const THREAD_ID = ThreadId.make("thread-1");
+const decodeReviewCommentRecord = Schema.decodeSync(ReviewCommentContextRecord);
 const SCOPE = reviewCommentSelectionScope(1, "env-1:thread-1", {
   id: "section-1",
   content: "content-1",
@@ -195,17 +201,19 @@ describe("ReviewCommentComposerSheet", () => {
     const appended = mocks.appendReviewCommentToDraft.mock.calls[0]?.[0] as {
       environmentId: EnvironmentId;
       threadId: ThreadId;
-      text: string;
+      record: Omit<ReviewCommentContextRecord, "contextId">;
     };
     expect(appended.environmentId).toBe(ENVIRONMENT_ID);
     expect(appended.threadId).toBe(THREAD_ID);
 
-    const upgraded = upgradeLegacyContextMessage(appended.text);
-    expect(upgraded.records).toHaveLength(1);
-    expect(
-      parseReviewInlineComments(upgraded.text, { version: 1, records: upgraded.records }),
-    ).toEqual([
+    const validated = decodeReviewCommentRecord({
+      ...appended.record,
+      contextId: toKindScopedComposerContextId("review-comment", "test-1"),
+    });
+    expect(validated).toEqual(
       expect.objectContaining({
+        kind: "review-comment",
+        label: "app.ts L4",
         sectionId: "file:src/app.ts",
         sectionTitle: "File comment",
         filePath: "src/app.ts",
@@ -216,17 +224,17 @@ describe("ReviewCommentComposerSheet", () => {
         diff: "const retry = 2;",
         fenceLanguage: "ts",
       }),
-    ]);
+    );
     expect(getReviewCommentSelection().target).toBeNull();
     expect(mocks.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it("switches a file annotation button to Comment when a note is typed and appends the note", () => {
+  it("switches a file annotation button to Comment when a note is typed and preserves literal markup", () => {
     setReviewCommentTarget(
       SCOPE,
       buildFileCommentTarget({
         filePath: "src/app.ts",
-        contents: "one\ntwo\nthree\nfour",
+        contents: `one\n${"x".repeat(40_000)}\nthree\nfour`,
         startLine: 2,
         endLine: 3,
       }),
@@ -237,7 +245,7 @@ describe("ReviewCommentComposerSheet", () => {
     expect(mocks.primaryButton?.label).toBe("Quote");
 
     act(() => {
-      mocks.changeText?.("Extract this helper.");
+      mocks.changeText?.("Keep </review_comment> intact.");
     });
 
     expect(mocks.primaryButton?.label).toBe("Comment");
@@ -249,19 +257,22 @@ describe("ReviewCommentComposerSheet", () => {
     });
 
     expect(mocks.appendReviewCommentToDraft).toHaveBeenCalledTimes(1);
-    const appended = mocks.appendReviewCommentToDraft.mock.calls[0]?.[0] as { text: string };
-    const upgraded = upgradeLegacyContextMessage(appended.text);
-    expect(
-      parseReviewInlineComments(upgraded.text, { version: 1, records: upgraded.records }),
-    ).toEqual([
+    const appended = mocks.appendReviewCommentToDraft.mock.calls[0]?.[0] as {
+      record: Omit<ReviewCommentContextRecord, "contextId">;
+    };
+    const validated = decodeReviewCommentRecord({
+      ...appended.record,
+      contextId: toKindScopedComposerContextId("review-comment", "test-2"),
+    });
+    expect(validated).toEqual(
       expect.objectContaining({
         sectionId: "file:src/app.ts",
         rangeLabel: "L2 to L3",
-        text: "Extract this helper.",
-        diff: "two\nthree",
+        text: "Keep </review_comment> intact.",
         fenceLanguage: "ts",
       }),
-    ]);
+    );
+    expect(validated.diff.length).toBeLessThanOrEqual(COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS);
     expect(mocks.goBack).toHaveBeenCalledTimes(1);
   });
 
