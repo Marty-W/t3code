@@ -236,6 +236,8 @@ export function createNativeReviewDiffTheme(
   const background = opaqueNativeHexColor(appTheme["--color-md-code-bg"], screen);
   const nativeColor = (color: string) => opaqueNativeHexColor(color, background);
 
+  const selectionColor = nativeColor(appTheme["--color-focus"] ?? appTheme["--color-primary"]);
+
   if (scheme === "dark") {
     return {
       background,
@@ -253,6 +255,7 @@ export function createNativeReviewDiffTheme(
       deleteText: "#FF6762",
       warningText: nativeColor(appTheme["--color-warning-foreground"]),
       warningBackground: nativeColor(appTheme["--color-warning"]),
+      selectionColor,
     };
   }
 
@@ -272,6 +275,7 @@ export function createNativeReviewDiffTheme(
     deleteText: "#D52C36",
     warningText: nativeColor(appTheme["--color-warning-foreground"]),
     warningBackground: nativeColor(appTheme["--color-warning"]),
+    selectionColor,
   };
 }
 

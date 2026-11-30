@@ -77,7 +77,7 @@ const HighlightedSourceLine = function HighlightedSourceLine(props: {
   const selectable = props.onPress === undefined && props.onLongPress === undefined;
   const row = (
     <View
-      className={cn("flex-row", props.highlighted && "bg-primary/10")}
+      className={cn("flex-row", props.highlighted && "bg-primary/15 border-l-4 border-primary")}
       style={{ minHeight: props.codeSurface.rowHeight }}
     >
       <NativeText
