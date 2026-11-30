@@ -10,7 +10,10 @@ import {
 
 import {
   buildReviewCommentContextRecord,
-  formatReviewCommentContext,
+  formatReviewCommentContext as formatSharedReviewCommentContext,
+  formatReviewSelectedRangeLabel as formatSharedReviewSelectedRangeLabel,
+  getReviewUnifiedLineNumber,
+  getSelectedReviewCommentLines,
   relocateReviewComment,
   type ReviewCommentTarget as SharedReviewCommentTarget,
 } from "@t3tools/shared/reviewCommentFormat";
@@ -19,15 +22,14 @@ import type { ReviewRenderableFile, ReviewRenderableLineRow } from "./reviewMode
 import { msg } from "gt-react-native";
 import { m, type MessageResolver } from "../../i18n/messages";
 
-export {
-  buildReviewCommentTarget,
-  formatReviewCommentContext,
-  formatReviewSelectedRangeLabel,
-  getReviewUnifiedLineNumber,
-  getSelectedReviewCommentLines,
-} from "@t3tools/shared/reviewCommentFormat";
+export { getReviewUnifiedLineNumber, getSelectedReviewCommentLines };
 
-export type ReviewCommentTarget = SharedReviewCommentTarget<ReviewRenderableLineRow>;
+export type ReviewCommentTargetSource = "diff" | "file";
+
+export interface ReviewCommentTarget extends SharedReviewCommentTarget<ReviewRenderableLineRow> {
+  readonly source?: ReviewCommentTargetSource;
+  readonly fenceLanguage?: string;
+}
 
 export interface ReviewInlineComment {
   readonly id: string;
@@ -56,7 +58,7 @@ export type ReviewCommentMessageSegment =
 /** The first line of a range picked with a long press, waiting for its other end. */
 export interface PendingReviewCommentRange extends Pick<
   ReviewCommentTarget,
-  "sectionId" | "sectionTitle" | "filePath" | "lines"
+  "sectionId" | "sectionTitle" | "filePath" | "lines" | "source" | "fenceLanguage"
 > {
   readonly lineIndex: number;
   readonly rowId: string;
@@ -198,6 +200,101 @@ export function useReviewCommentTarget(): ReviewCommentTarget | null {
   ).target;
 }
 
+export function inferFileCommentFenceLanguage(filePath: string): string {
+  const normalizedPath = filePath.replaceAll("\\", "/");
+  const fileName = normalizedPath.slice(normalizedPath.lastIndexOf("/") + 1).toLowerCase();
+  const extensionIndex = fileName.lastIndexOf(".");
+  if (extensionIndex > 0 && extensionIndex < fileName.length - 1) {
+    return fileName.slice(extensionIndex + 1);
+  }
+  if (fileName.startsWith(".") && fileName.length > 1) {
+    return fileName.slice(1);
+  }
+  return "text";
+}
+
+export function buildFileCommentTarget(input: {
+  readonly filePath: string;
+  readonly contents: string;
+  readonly startLine: number;
+  readonly endLine: number;
+}): ReviewCommentTarget {
+  const rawLines = input.contents.replace(/\r\n?/g, "\n").split("\n");
+  const maxLine = rawLines.length;
+  const startLine = Math.min(maxLine, Math.max(1, Math.min(input.startLine, input.endLine)));
+  const endLine = Math.min(maxLine, Math.max(startLine, Math.max(input.startLine, input.endLine)));
+  const lines: ReviewRenderableLineRow[] = rawLines.map((content, index) => ({
+    kind: "line",
+    id: `file-line:${index}`,
+    change: "context",
+    oldLineNumber: null,
+    newLineNumber: index + 1,
+    oldPosition: index + 1,
+    newPosition: index + 1,
+    content,
+    additionTokenIndex: null,
+    deletionTokenIndex: null,
+    comparison: null,
+  }));
+
+  return {
+    source: "file",
+    sectionId: `file:${input.filePath}`,
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- stored in the review comment record sent to the agent
+    sectionTitle: "File comment",
+    filePath: input.filePath,
+    lines,
+    startIndex: startLine - 1,
+    endIndex: endLine - 1,
+    fenceLanguage: inferFileCommentFenceLanguage(input.filePath),
+  };
+}
+
+export function buildReviewCommentTarget(
+  target: Pick<
+    ReviewCommentTarget,
+    "sectionId" | "sectionTitle" | "filePath" | "lines" | "source" | "fenceLanguage"
+  >,
+  anchorIndex: number,
+  lineIndex: number,
+): ReviewCommentTarget {
+  return {
+    ...(target.source !== undefined ? { source: target.source } : {}),
+    sectionId: target.sectionId,
+    sectionTitle: target.sectionTitle,
+    filePath: target.filePath,
+    lines: target.lines,
+    startIndex: Math.min(anchorIndex, lineIndex),
+    endIndex: Math.max(anchorIndex, lineIndex),
+    ...(target.fenceLanguage !== undefined ? { fenceLanguage: target.fenceLanguage } : {}),
+  };
+}
+
+export function formatReviewSelectedRangeLabel(target: ReviewCommentTarget): string {
+  if (target.source !== "file") {
+    return formatSharedReviewSelectedRangeLabel(target);
+  }
+
+  const lines = getSelectedReviewCommentLines(target);
+  const firstLine = lines[0]!;
+  const lastLine = lines[lines.length - 1]!;
+  const firstNumber = getReviewUnifiedLineNumber(firstLine);
+  const lastNumber = getReviewUnifiedLineNumber(lastLine);
+
+  if (firstNumber === null || lastNumber === null || firstNumber > lastNumber) {
+    return lines.length === 1 ? "line" : `${lines.length} lines`;
+  }
+
+  return firstNumber === lastNumber ? `L${firstNumber}` : `L${firstNumber} to L${lastNumber}`;
+}
+
+function escapeReviewCommentAttribute(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
 function unescapeReviewCommentAttribute(value: string): string {
   return value
     .replace(/&lt;/g, "<")
@@ -342,9 +439,54 @@ function parseReviewCommentBlocks(
 
 const isReviewCommentContextRecord = Schema.is(ReviewCommentContextRecord);
 
+export function formatReviewCommentContext(target: ReviewCommentTarget, comment: string): string {
+  if (target.source !== "file") {
+    return formatSharedReviewCommentContext(target, comment);
+  }
+
+  const rangeLabel = formatReviewSelectedRangeLabel(target);
+  const body = getSelectedReviewCommentLines(target)
+    .map((line) => line.content)
+    .join("\n");
+  const fenceLanguage = target.fenceLanguage ?? inferFileCommentFenceLanguage(target.filePath);
+  const longestBacktickRun = Math.max(
+    0,
+    ...Array.from(body.matchAll(/`+/g), (match) => match[0].length),
+  );
+  const fence = "`".repeat(Math.max(3, longestBacktickRun + 1));
+  return [
+    [
+      "<review_comment",
+      ` sectionId="${escapeReviewCommentAttribute(target.sectionId)}"`,
+      ` sectionTitle="${escapeReviewCommentAttribute(target.sectionTitle)}"`,
+      ` filePath="${escapeReviewCommentAttribute(target.filePath)}"`,
+      ` startIndex="${target.startIndex}"`,
+      ` endIndex="${target.endIndex}"`,
+      ` rangeLabel="${escapeReviewCommentAttribute(rangeLabel)}"`,
+      ">",
+    ].join(""),
+    comment.trim(),
+    `${fence}${fenceLanguage}`,
+    body,
+    fence,
+    "</review_comment>",
+  ].join("\n");
+}
+
 /** Builds a bounded context record directly, so markup in the note cannot end a block or fence. */
 export function reviewCommentComposerDraft(target: ReviewCommentTarget, comment: string) {
-  const record = buildReviewCommentContextRecord(target, comment);
+  const baseRecord = buildReviewCommentContextRecord(
+    target.source === "file" && !target.sectionId.startsWith("file:")
+      ? { ...target, sectionId: `file:${target.filePath}` }
+      : target,
+    comment,
+  );
+  const record =
+    target.source === "file" && target.fenceLanguage !== undefined
+      ? { ...baseRecord, sectionId: target.sectionId, fenceLanguage: target.fenceLanguage }
+      : target.source === "file"
+        ? { ...baseRecord, sectionId: target.sectionId }
+        : baseRecord;
   return isReviewCommentContextRecord(record)
     ? { text: formatComposerContextReference(record), records: [record] }
     : upgradeLegacyContextMessage(formatReviewCommentContext(target, comment));

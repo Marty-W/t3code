@@ -148,10 +148,7 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
         borderColor: props.colors.border,
       }}
     >
-      <View
-        className="flex-row items-center gap-2 border-b px-3 py-2"
-        style={{ borderColor: props.colors.border }}
-      >
+      <View className="flex-row items-center gap-2 px-3 py-2">
         <View
           className="size-6 items-center justify-center rounded-[7px] border-continuous"
           style={{ backgroundColor: props.colors.mutedBackground }}
@@ -176,8 +173,8 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
           </Text>
         </View>
       </View>
-      {props.comment.text.length > 0 ? (
-        <View className="px-3 py-3">
+      {props.comment.text.trim().length > 0 ? (
+        <View className="border-t px-3 py-3" style={{ borderColor: props.colors.border }}>
           <SelectableMarkdownText
             markdown={props.comment.text}
             userMessage={isUserAuthoredReviewComment(props.comment)}
