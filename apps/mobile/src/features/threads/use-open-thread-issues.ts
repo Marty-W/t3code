@@ -10,7 +10,11 @@ import { linkedIssueRouteParams, resolveThreadIssuesTarget } from "./linkedIssue
 export function useOpenLinkedIssue(options?: { readonly replace?: boolean }) {
   const navigation = useNavigation();
   const replace = options?.replace === true;
-  return async (environmentId: EnvironmentId | string, link: ThreadIssueLink) => {
+  return async (
+    environmentId: EnvironmentId | string,
+    link: ThreadIssueLink,
+    sourceThreadId?: string,
+  ) => {
     const envId = EnvironmentId.make(String(environmentId));
     const issuesEnabled =
       appAtomRegistry.get(environmentServerConfigsAtom).get(envId)?.environment.capabilities
@@ -18,7 +22,7 @@ export function useOpenLinkedIssue(options?: { readonly replace?: boolean }) {
     if (!issuesEnabled) {
       return tryOpenWebLink(link.url, "external-link");
     }
-    const params = linkedIssueRouteParams(envId, link);
+    const params = linkedIssueRouteParams(envId, link, sourceThreadId);
     if (replace) navigation.dispatch(StackActions.replace("Issue", params));
     else navigation.dispatch(StackActions.push("Issue", params));
     return true;
@@ -33,7 +37,7 @@ export function useOpenThreadIssues() {
     const target = resolveThreadIssuesTarget(thread.issues);
     if (target === null) return;
     if (target.kind === "single") {
-      void openLinkedIssue(thread.environmentId, target.link);
+      void openLinkedIssue(thread.environmentId, target.link, String(thread.id));
       return;
     }
     navigation.navigate("ThreadIssues", {

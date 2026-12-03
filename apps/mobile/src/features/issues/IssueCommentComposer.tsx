@@ -7,9 +7,10 @@ import {
 } from "@t3tools/client-runtime/state/issues";
 import type { EnvironmentId, IssueCommentAudience } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useContext, useRef, useState } from "react";
+import { useContext, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Platform, View } from "react-native";
 import Animated from "react-native-reanimated";
+import { mergeQuotedTextIntoDraft } from "./issueCitation";
 
 import {
   ComposerEditor,
@@ -40,12 +41,20 @@ import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPrese
 // The thread composer's editor starts after its attachment button; this keeps the same text inset.
 const EDITOR_LEADING_INSET = 14;
 
+export interface IssueCommentComposerHandle {
+  readonly insertQuote: (markdown: string) => void;
+}
+
 /**
  * The comment box at the foot of an issue, in the thread composer's chrome: one row that grows
  * with the draft, dictation, and a round send button. With audiences, the editor gets its own two
  * lines above the audience menu and send. `blocked` replaces the editor with the reason.
  */
-export function IssueCommentComposer(props: {
+export function IssueCommentComposer({
+  ref,
+  ...props
+}: {
+  readonly ref?: Ref<IssueCommentComposerHandle>;
   /** Names this draft to dictation, so a recording started here lands here. */
   readonly ownerKey: string;
   readonly environmentId: EnvironmentId;
@@ -68,6 +77,16 @@ export function IssueCommentComposer(props: {
   const editorRef = useRef<ComposerEditorHandle>(null);
   const changeDraft = (body: string) => editIssueCommentDraft(registry, draftAtom, { body });
   const [selection, setSelection] = useState<ComposerEditorSelection>({ start: 0, end: 0 });
+  useImperativeHandle(ref, () => ({
+    insertQuote: (markdown: string) => {
+      const next = mergeQuotedTextIntoDraft(latestDraft.current, markdown);
+      changeDraft(next);
+      const caret = { start: next.length, end: next.length };
+      setSelection(caret);
+      editorRef.current?.setSelection(caret);
+      editorRef.current?.focus();
+    },
+  }));
   const bodyText = useComposerTextRole();
   const textStyle = useComposerTextStyle(bodyText);
   const chrome = useComposerChrome();

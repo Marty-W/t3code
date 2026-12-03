@@ -34,13 +34,14 @@ function sampleIssue(overrides: Partial<ThreadIssueLink> = {}): ThreadIssueLink 
 describe("linked thread issues on mobile", () => {
   it("maps a ThreadIssueLink to native Issue route params", () => {
     const link = sampleIssue();
-    expect(linkedIssueRouteParams(EnvironmentId.make("env-1"), link)).toEqual({
+    expect(linkedIssueRouteParams(EnvironmentId.make("env-1"), link, "thread-1")).toEqual({
       environmentId: "env-1",
       projectId: "mcp:2f550b3b-ea75-4244-9ed8-6e57a2fe6c62",
       tracker: "linear",
       host: "linear.app",
       scope: "AGENTS",
       issueKey: "VIB-1742",
+      sourceThreadId: "thread-1",
     });
   });
 

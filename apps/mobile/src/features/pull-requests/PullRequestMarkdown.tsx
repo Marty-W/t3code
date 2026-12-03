@@ -122,6 +122,8 @@ export function PullRequestMarkdown(props: {
     readonly markerOffset: number;
     readonly checked: boolean;
   }) => boolean;
+  readonly citeLabel?: string;
+  readonly onCiteText?: (text: string) => void;
 }) {
   const mediaContext = useContext(PullRequestMediaContext);
   const changeRequestUrl = useContext(ChangeRequestUrlContext);
@@ -146,6 +148,8 @@ export function PullRequestMarkdown(props: {
     undoneTicks,
     onTaskListChange: props.onTaskListChange,
     onTaskListUndone: () => setUndoneTicks((count) => count + 1),
+    citeLabel: props.citeLabel,
+    onCiteText: props.onCiteText,
   };
   return (
     <View style={{ gap: 12 }}>
@@ -165,6 +169,8 @@ function PullRequestBodySegmentView(props: {
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => boolean)
     | undefined;
   readonly onTaskListUndone: () => void;
+  readonly citeLabel: string | undefined;
+  readonly onCiteText: ((text: string) => void) | undefined;
 }) {
   const { segment, onTaskListChange } = props;
   const autolinks = useContext(AutolinksContext);
@@ -177,6 +183,8 @@ function PullRequestBodySegmentView(props: {
         markdown={prose.markdown}
         gallery={props.gallery}
         lineBreaks={props.lineBreaks}
+        citeLabel={props.citeLabel}
+        onCiteText={props.onCiteText}
         onTaskListItemPress={
           onTaskListChange
             ? (event) => {
@@ -233,6 +241,8 @@ function PullRequestMarkdownContent(props: {
   readonly gallery: FilePreviewItem[];
   readonly lineBreaks: boolean | undefined;
   readonly onTaskListItemPress?: SelectableMarkdownTextProps["onTaskListItemPress"];
+  readonly citeLabel?: string;
+  readonly onCiteText?: (text: string) => void;
 }) {
   const hostLineBreaks = useContext(LineBreaksContext);
   const mediaContext = useContext(PullRequestMediaContext);
@@ -255,6 +265,8 @@ function PullRequestMarkdownContent(props: {
         preserveSoftBreaks={props.lineBreaks ?? hostLineBreaks}
         textStyle={styles.nativeTextStyle}
         onLinkPress={openLink}
+        citeLabel={props.citeLabel}
+        onCiteText={props.onCiteText}
         renderImage={renderImage}
         onImagePress={(href) =>
           setPreview(pullRequestImageSource(resolveMediaUrl(href), mediaContext))

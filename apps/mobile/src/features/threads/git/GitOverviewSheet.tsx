@@ -577,7 +577,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               link={link}
               separator={index < linkedIssues.length - 1}
               mountScope="thread-details"
-              onOpen={(item) => openLinkedIssue(environmentId, item)}
+              onOpen={(item) => openLinkedIssue(environmentId, item, String(threadId))}
             />
           ))}
         </ListSection>

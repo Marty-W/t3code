@@ -32,6 +32,8 @@ export function PullRequestDescription(props: {
   };
   readonly footer?: ReactNode;
   readonly onTaskListChange?: ComponentProps<typeof PullRequestMarkdown>["onTaskListChange"];
+  readonly citeLabel?: string;
+  readonly onCiteText?: (text: string) => void;
 }) {
   const { collapse } = props;
   const expanded = collapse?.expanded ?? true;
@@ -84,6 +86,8 @@ export function PullRequestDescription(props: {
                 <PullRequestMarkdown
                   markdown={props.markdown}
                   onTaskListChange={props.onTaskListChange}
+                  citeLabel={props.citeLabel}
+                  onCiteText={props.onCiteText}
                 />
               </View>
             </View>

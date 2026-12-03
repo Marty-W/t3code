@@ -4,19 +4,20 @@ import { issueEventSentence } from "@t3tools/client-runtime/issue-presentation";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
 import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import type {
-  IssueComment,
-  IssueCommentAudience,
-  IssueEvent,
-  IssueEventReference,
-  IssueLinkedPullRequest,
-  IssueReaction,
-  IssueState,
-  IssueSummary,
+import {
+  ThreadId,
+  type IssueComment,
+  type IssueCommentAudience,
+  type IssueEvent,
+  type IssueEventReference,
+  type IssueLinkedPullRequest,
+  type IssueReaction,
+  type IssueState,
+  type IssueSummary,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react-native";
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { Platform, Pressable, Share, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
@@ -42,12 +43,19 @@ import { useOpenThread } from "../threads/thread-inspector-navigation";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { useEnvironmentServerConfig } from "../../state/entities";
+import { useEnvironmentServerConfig, useThreadShell } from "../../state/entities";
 import { issueEnvironment, refreshIssueLists } from "../../state/issues";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import {
+  createNewTaskDraft,
+  getComposerDraftSnapshot,
+  rememberComposerDraftSelection,
+  setComposerDraftText,
+} from "../../state/use-composer-drafts";
 import { usePullToRefresh } from "../../state/use-pull-to-refresh";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 import { useAndroidWorkspaceBack } from "../layout/workspace/useAndroidWorkspaceNavigation";
@@ -61,7 +69,15 @@ import { ReactionPills } from "../pull-requests/PullRequestReactions";
 import { PullRequestSectionHeading } from "../pull-requests/PullRequestSectionHeading";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import { usePullRequestConnected } from "../pull-requests/usePullRequestConnected";
-import { IssueCommentComposer } from "./IssueCommentComposer";
+import { IssueCitationSheet } from "./IssueCitationSheet";
+import {
+  dedupeIssueCitationThreads,
+  mergeQuotedTextIntoDraft,
+  normalizeIssueCitedText,
+  type IssueCitationDraft,
+  type IssueCitationSource,
+} from "./issueCitation";
+import { IssueCommentComposer, type IssueCommentComposerHandle } from "./IssueCommentComposer";
 import { issueIdentity, issueParamsKey, issueTarget, type IssueParams } from "./issueParams";
 import {
   IssueLabelPill,
@@ -302,17 +318,15 @@ function LinkedPullRequests(props: {
 }
 
 /** The threads this issue is linked to, most recently active first; hidden while there are none. */
-function LinkedThreads(props: { readonly params: IssueParams; readonly host: string }) {
-  const gt = useGT();
-  const openThread = useOpenThread();
-  const { environmentId, input } = issueTarget(props.params);
+function useIssueLinkedThreads(params: IssueParams, host: string | undefined) {
+  const { environmentId, input } = issueTarget(params);
   const listsThreads =
     useEnvironmentServerConfig(environmentId)?.environment.capabilities.issueLinkedThreads === true;
   const relations = useEnvironmentQuery(
-    listsThreads
+    listsThreads && host
       ? issueEnvironment.linkedThreads({
           environmentId,
-          input: { tracker: input.tracker, host: props.host, scope: input.scope, key: input.key },
+          input: { tracker: input.tracker, host, scope: input.scope, key: input.key },
         })
       : null,
   );
@@ -321,13 +335,19 @@ function LinkedThreads(props: { readonly params: IssueParams; readonly host: str
   const loadedThreadRefs = useAtomValue(
     environmentThreadShells.environmentThreadRefsAtom(environmentId),
   );
-  const threads = visibleLinkedThreads(
+  return visibleLinkedThreads(
     relations.data?.threads ?? [],
     environmentId,
     loadedThreadRefs,
     hiddenKeys,
     hidingAnywhere,
   );
+}
+
+function LinkedThreads(props: { readonly params: IssueParams; readonly host: string }) {
+  const gt = useGT();
+  const openThread = useOpenThread();
+  const threads = useIssueLinkedThreads(props.params, props.host);
   if (threads.length === 0) return null;
   return (
     <View className="gap-2">
@@ -369,6 +389,8 @@ function IssueCommentCard(props: {
   readonly params: IssueParams;
   readonly comment: IssueComment;
   readonly canReact: boolean;
+  readonly citeLabel: string;
+  readonly onCiteText: (text: string, author: string | null) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -395,7 +417,11 @@ function IssueCommentCard(props: {
           {relativeTime(comment.createdAt, undefined, messages)}
         </Text>
       </View>
-      <PullRequestMarkdown markdown={comment.body} />
+      <PullRequestMarkdown
+        markdown={comment.body}
+        citeLabel={props.citeLabel}
+        onCiteText={(text) => props.onCiteText(text, comment.author?.login ?? null)}
+      />
       {comment.reactions !== undefined ? (
         <IssueReactions
           params={props.params}
@@ -549,6 +575,85 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [olderCommentsError, setOlderCommentsError] = useState<string | null>(null);
   const [composerHeight, setComposerHeight] = useState(0);
+  const composerRef = useRef<IssueCommentComposerHandle>(null);
+  const [pendingCitation, setPendingCitation] = useState<IssueCitationDraft | null>(null);
+  const citeLabel = gt("Cite", { $context: "verb, quote selected text" });
+  const sourceThread = useThreadShell(
+    params.sourceThreadId
+      ? { environmentId: target.environmentId, threadId: ThreadId.make(params.sourceThreadId) }
+      : null,
+  );
+  const linkedThreads = useIssueLinkedThreads(params, detail?.host);
+  const citationThreads = dedupeIssueCitationThreads(
+    params.sourceThreadId
+      ? {
+          id: params.sourceThreadId,
+          title: sourceThread?.title ?? gt("Current thread"),
+        }
+      : null,
+    linkedThreads,
+  );
+  const openCitation = (text: string, source: IssueCitationSource) => {
+    const normalized = normalizeIssueCitedText(text);
+    if (normalized === null) return;
+    setPendingCitation({ text: normalized, source });
+  };
+  const quoteInComment = (markdown: string) => {
+    setPendingCitation(null);
+    composerRef.current?.insertQuote(markdown);
+  };
+  const quoteInThread = (threadId: string, markdown: string) => {
+    const draftKey = scopedThreadKey(target.environmentId, ThreadId.make(threadId));
+    const existing = getComposerDraftSnapshot(draftKey);
+    const nextText = mergeQuotedTextIntoDraft(existing.text, markdown);
+    setComposerDraftText(draftKey, nextText);
+    rememberComposerDraftSelection(draftKey, nextText, {
+      start: nextText.length,
+      end: nextText.length,
+    });
+    setPendingCitation(null);
+    const state = navigation.getState();
+    const previous = state ? state.routes[state.index - 1] : undefined;
+    const prevParams = previous?.params as
+      | { environmentId?: string; threadId?: string }
+      | undefined;
+    if (
+      previous?.name === "Thread" &&
+      prevParams?.environmentId === params.environmentId &&
+      prevParams?.threadId === threadId &&
+      navigation.canGoBack()
+    ) {
+      navigation.goBack();
+      return;
+    }
+    navigation.dispatch(
+      StackActions.push("Thread", {
+        environmentId: params.environmentId,
+        threadId,
+      }),
+    );
+  };
+  const quoteInNewThread = (markdown: string) => {
+    const draftId = createNewTaskDraft({
+      environmentId: target.environmentId,
+      projectId: target.input.projectId,
+    });
+    setComposerDraftText(draftId, markdown);
+    rememberComposerDraftSelection(draftId, markdown, {
+      start: markdown.length,
+      end: markdown.length,
+    });
+    setPendingCitation(null);
+    navigation.dispatch(
+      StackActions.push("Thread", {
+        draft: {
+          draftId,
+          environmentId: params.environmentId,
+          projectId: params.projectId,
+        },
+      }),
+    );
+  };
 
   const timeline = detail
     ? [
@@ -556,7 +661,13 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
           key: `c:${comment.id}`,
           at: comment.createdAt,
           content: (
-            <IssueCommentCard params={params} comment={comment} canReact={access?.react === true} />
+            <IssueCommentCard
+              params={params}
+              comment={comment}
+              canReact={access?.react === true}
+              citeLabel={citeLabel}
+              onCiteText={(text, author) => openCitation(text, { kind: "comment", author })}
+            />
           ),
         })),
         ...detail.events.map((event) => ({
@@ -741,6 +852,8 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
                   <>
                     <PullRequestDescription
                       markdown={detail.body}
+                      citeLabel={citeLabel}
+                      onCiteText={(text) => openCitation(text, { kind: "description" })}
                       footer={
                         detail.reactions !== undefined ? (
                           <IssueReactions
@@ -820,6 +933,7 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
                 }}
               >
                 <IssueCommentComposer
+                  ref={composerRef}
                   ownerKey={`issue-comment:${issueParamsKey(params)}`}
                   environmentId={target.environmentId}
                   issueUrl={detail.url}
@@ -834,6 +948,18 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
                 />
               </View>
             </KeyboardStickyView>
+          ) : null}
+          {pendingCitation ? (
+            <IssueCitationSheet
+              displayKey={issue?.displayKey ?? params.issueKey}
+              citation={pendingCitation}
+              canComment={showComposer && commentBlocked === null}
+              threads={citationThreads}
+              onClose={() => setPendingCitation(null)}
+              onQuoteInComment={quoteInComment}
+              onQuoteInThread={quoteInThread}
+              onQuoteInNewThread={quoteInNewThread}
+            />
           ) : null}
         </ScreenContent>
       </View>

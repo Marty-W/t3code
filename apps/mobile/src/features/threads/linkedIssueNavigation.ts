@@ -5,6 +5,7 @@ import type { IssueParams } from "../issues/issueParams";
 export function linkedIssueRouteParams(
   environmentId: EnvironmentId | string,
   link: ThreadIssueLink,
+  sourceThreadId?: string,
 ): IssueParams {
   return {
     environmentId: String(environmentId),
@@ -13,6 +14,7 @@ export function linkedIssueRouteParams(
     host: link.host,
     scope: link.scope,
     issueKey: link.key,
+    ...(sourceThreadId ? { sourceThreadId } : {}),
   };
 }
 

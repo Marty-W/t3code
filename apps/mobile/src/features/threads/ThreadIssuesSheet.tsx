@@ -34,7 +34,9 @@ export function ThreadIssuesSheet(
               link={item}
               separator={index < issues.length - 1}
               mountScope="linked-items"
-              onOpen={(link) => openLinkedIssue(selectedThread.environmentId, link)}
+              onOpen={(link) =>
+                openLinkedIssue(selectedThread.environmentId, link, String(selectedThread.id))
+              }
             />
           ) : null
         }

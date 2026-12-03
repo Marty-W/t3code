@@ -15,6 +15,8 @@ export type IssueParams = {
   readonly host?: string;
   readonly scope: string;
   readonly issueKey: string;
+  /** Thread that opened this issue, used as the primary target when citing passages. */
+  readonly sourceThreadId?: string;
   /** The list row the issue was opened from, shown until its detail arrives. */
   readonly initialSummary?: IssueListEntry;
 };
@@ -31,7 +33,11 @@ export function issueTarget(params: IssueParams) {
 }
 
 /** The params without the list row, for the screens an issue opens. */
-export function issueIdentity({ initialSummary: _, ...identity }: IssueParams) {
+export function issueIdentity({
+  initialSummary: _,
+  sourceThreadId: _sourceThreadId,
+  ...identity
+}: IssueParams) {
   return identity;
 }
 
