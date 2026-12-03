@@ -6,13 +6,40 @@ import {
   type IssueListTarget,
 } from "@t3tools/client-runtime/state/issues";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadIssueLink } from "@t3tools/contracts";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
-import { formatEnvironmentQueryError } from "./query";
+import { useEnvironmentServerConfig } from "./entities";
+import { formatEnvironmentQueryError, useEnvironmentQuery } from "./query";
 
 export const issueEnvironment = createIssueEnvironmentAtoms(connectionAtomRuntime);
+
+export function useLinkedIssueDetail(
+  environmentId: EnvironmentId,
+  link: ThreadIssueLink | undefined,
+  mountScope?: "thread-details" | "linked-items",
+) {
+  const issuesSupported =
+    useEnvironmentServerConfig(environmentId)?.environment.capabilities.issues === true;
+  return useEnvironmentQuery(
+    link && issuesSupported
+      ? issueEnvironment.detail(
+          {
+            environmentId,
+            input: {
+              projectId: link.projectId,
+              tracker: link.tracker,
+              host: link.host,
+              scope: link.scope,
+              key: link.key,
+            },
+          },
+          mountScope,
+        )
+      : null,
+  ).data;
+}
 
 const mergedIssueLists = createMergedIssueListAtoms(issueEnvironment, formatEnvironmentQueryError);
 

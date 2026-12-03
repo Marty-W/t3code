@@ -48,11 +48,13 @@ import { useSelectedThreadWorktree } from "../../../state/use-selected-thread-wo
 import { vcsEnvironment } from "../../../state/vcs";
 import { menuItemIconName, statusSummary } from "./gitSheetComponents";
 import { ThreadRepositoryRows } from "./ThreadRepositoryRows";
+import { LinkedIssueRow, linkedIssueKey } from "../LinkedIssueList";
 import {
   LinkedPullRequestRow,
   linkedPullRequestKey,
   useLinkedPullRequestLines,
 } from "../LinkedPullRequestList";
+import { useOpenLinkedIssue } from "../use-open-thread-issues";
 import { useLinkedPullRequestActions } from "../useLinkedPullRequestActions";
 
 type GitOverviewSheetProps = StaticScreenProps<
@@ -94,6 +96,9 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     replace: presentation === "sheet",
     context: selectedThread ?? undefined,
   });
+  const openLinkedIssue = useOpenLinkedIssue({
+    replace: presentation === "sheet",
+  });
   // A tracked repository instead of the thread's own folder: thread-only rows stay off for it.
   const repository = gitRepositoryTargetFromRoute(props.route.params);
   const repositoryParams = gitRepositoryRouteParams(repository);
@@ -106,6 +111,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     repository !== undefined &&
     pinnedRepositories.some((pin) => pin.repositoryPath === repository.key);
   const linkedPrLines = useLinkedPullRequestLines(selectedThread, selectedEnvironmentRuntime);
+  const linkedIssues = selectedThread?.issues ?? [];
   const linkedPrActions = useLinkedPullRequestActions({
     thread: selectedThread,
     project: selectedThreadProject,
@@ -562,6 +568,20 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
         </ListSection>
       ) : null}
 
+      {repository === undefined && linkedIssues.length > 0 ? (
+        <ListSection title={gt("Linked issues")}>
+          {linkedIssues.map((link, index) => (
+            <LinkedIssueRow
+              key={linkedIssueKey(link)}
+              environmentId={environmentId}
+              link={link}
+              separator={index < linkedIssues.length - 1}
+              mountScope="thread-details"
+              onOpen={(item) => openLinkedIssue(environmentId, item)}
+            />
+          ))}
+        </ListSection>
+      ) : null}
       {currentWorktreePath ? (
         <ListSection title={gt`Worktree`}>
           <Text selectable textRole="footnote" className="p-4 text-foreground-muted">

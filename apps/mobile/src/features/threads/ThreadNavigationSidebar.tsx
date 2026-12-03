@@ -144,6 +144,7 @@ interface ThreadNavigationSidebarProps {
     thread: EnvironmentThreadShell,
     pr: ThreadPrPresentation,
   ) => void;
+  readonly onOpenThreadIssues?: (thread: EnvironmentThreadShell) => void;
   readonly onRequestVisibility: () => void;
   readonly searchQuery: string;
 }
@@ -478,7 +479,13 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     }
   };
   // Destructure callback props; capturing all props would invalidate these row-closing handlers on unrelated changes.
-  const { onSelectThread, onOpenThreadPullRequests, onNewThreadInProject, searchQuery } = props;
+  const {
+    onSelectThread,
+    onOpenThreadPullRequests,
+    onOpenThreadIssues,
+    onNewThreadInProject,
+    searchQuery,
+  } = props;
   // A row listed for a message match opens the thread at that message, by
   // tap or by shortcut.
   const handleSelectThread = (thread: EnvironmentThreadShell) => {
@@ -498,6 +505,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     pr: ThreadPrPresentation,
   ) => {
     onOpenThreadPullRequests(thread, pr);
+    openSwipeableRef.current?.close();
+  };
+  const handleOpenThreadIssues = (thread: EnvironmentThreadShell) => {
+    onOpenThreadIssues?.(thread);
     openSwipeableRef.current?.close();
   };
   const handleScrollBeginDrag = () => {
@@ -653,6 +664,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             fullSwipeWidth={props.width - 20}
             onSelectThread={handleSelectThread}
             onOpenThreadPullRequests={handleOpenThreadPullRequests}
+            onOpenThreadIssues={onOpenThreadIssues ? handleOpenThreadIssues : undefined}
             onDeleteThread={confirmDeleteThread}
             onArchiveThread={archiveThread}
             onRenameThread={renameThread}

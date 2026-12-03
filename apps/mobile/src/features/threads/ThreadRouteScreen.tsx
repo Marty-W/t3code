@@ -143,6 +143,7 @@ import {
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
+import { useOpenThreadIssues } from "./use-open-thread-issues";
 import {
   useAndroidWorkspaceBack,
   useWorkspaceBackNavigation,
@@ -831,6 +832,7 @@ function ThreadRouteContent(
   const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
   const openPullRequest = useOpenPullRequest();
+  const openThreadIssues = useOpenThreadIssues();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack, "merge thread back");
   const mergeBackTargetThreadId = resolveMergeBackTargetThreadId(selectedThreadDetail);
   const mergeBackRun =
@@ -1520,6 +1522,19 @@ function ThreadRouteContent(
               environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
               originLabel={headerOriginLabel}
               gitControls={threadGitControlProps}
+              issuesAction={(() => {
+                const issues = selectedThread.issues ?? [];
+                if (issues.length === 0) return null;
+                return {
+                  accessibilityLabel:
+                    issues.length === 1 && issues[0]
+                      ? gt("Open issue {key}", { key: issues[0].displayKey })
+                      : gt("Linked issues ({count})", { count: issues.length }),
+                  icon: "git.issue" as const,
+                  separateBackground: false,
+                  onPress: () => openThreadIssues(selectedThread),
+                };
+              })()}
               hasThreadCwd={selectedThreadCwd !== null}
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}

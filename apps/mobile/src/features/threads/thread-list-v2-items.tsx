@@ -1368,6 +1368,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     thread: EnvironmentThreadShell,
     pr: ThreadPrPresentation,
   ) => void;
+  readonly onOpenThreadIssues?: (thread: EnvironmentThreadShell) => void;
   readonly onDeleteThread: (thread: EnvironmentThreadShell) => void;
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
   readonly onRenameThread: (thread: EnvironmentThreadShell) => void;
@@ -1420,6 +1421,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     rowLayout,
     onSelectThread,
     onOpenThreadPullRequests,
+    onOpenThreadIssues,
     onDeleteThread,
     onRenameThread,
     onRegenerateThreadTitle,
@@ -1470,6 +1472,16 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const handleOpenPullRequests = useCallback(() => {
     if (pr) onOpenThreadPullRequests(thread, pr);
   }, [onOpenThreadPullRequests, pr, thread]);
+  const threadIssues = thread.issues ?? [];
+  const issueBadgeLabel =
+    onOpenThreadIssues && threadIssues.length > 0
+      ? threadIssues.length === 1 && threadIssues[0]
+        ? gt("Open issue {key}", { key: threadIssues[0].displayKey })
+        : gt("Linked issues ({count})", { count: threadIssues.length })
+      : null;
+  const handleOpenIssues = useCallback(() => {
+    if ((thread.issues?.length ?? 0) > 0) onOpenThreadIssues?.(thread);
+  }, [onOpenThreadIssues, thread]);
 
   const theme = useUniwindTheme();
   const sidebarPane = props.pane === "sidebar";
