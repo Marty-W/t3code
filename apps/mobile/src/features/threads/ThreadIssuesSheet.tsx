@@ -1,6 +1,6 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { LegendList } from "@legendapp/list/react-native";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -53,15 +53,19 @@ export function ThreadIssuesSheet(
         ListHeaderComponent={
           issues.length > 0 ? (
             <Text className="px-4 pt-2 pb-1 text-xs text-foreground-muted">
-              {gt("{count, plural, one {{count} linked} other {{count} linked}}", {
-                count: issues.length,
-              })}
+              {gt`${plural(
+                { count: issues.length },
+                {
+                  one: part`${{ count: issues.length }} linked`,
+                  other: part`${{ count: issues.length }} linked`,
+                },
+              )}`}
             </Text>
           ) : null
         }
         ListEmptyComponent={
           <Text className="pt-6 text-center text-sm text-foreground-muted">
-            {gt("No linked issues.")}
+            {gt`No linked issues.`}
           </Text>
         }
       />
@@ -70,7 +74,7 @@ export function ThreadIssuesSheet(
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader title={gt("Linked issues")} onClose={() => navigation.goBack()} />
+      <SheetHeader title={gt`Linked issues`} onClose={() => navigation.goBack()} />
       <ScreenContent>{content}</ScreenContent>
     </View>
   );

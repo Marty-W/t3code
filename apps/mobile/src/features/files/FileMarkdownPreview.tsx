@@ -308,8 +308,8 @@ export function FileMarkdownPreview(props: {
     );
     if (matches.length === 0) {
       Dialog.alert(
-        gt("Unable to locate passage"),
-        gt("Select more surrounding text to annotate this passage accurately."),
+        gt`Unable to locate passage`,
+        gt`Select more surrounding text to annotate this passage accurately.`,
       );
       return;
     }
@@ -323,7 +323,7 @@ export function FileMarkdownPreview(props: {
   const refreshControl = props.onRefresh ? (
     <RefreshControl refreshing={isPullRefreshing} onRefresh={() => void handlePullToRefresh()} />
   ) : undefined;
-  const annotateLabel = gt("Annotate", { $context: "verb, annotate selected text" });
+  const annotateLabel = gt({ context: "verb, annotate selected text" })`Annotate`;
   const renderMarkdown = (
     renderedMarkdown: string,
     chunkText: string,
@@ -363,24 +363,21 @@ export function FileMarkdownPreview(props: {
       <FilePreviewModal source={expandedFile} onRequestClose={() => setExpandedFile(null)} />
       <VideoPreviewModal source={expandedVideo} onRequestClose={() => setExpandedVideo(null)} />
       {passageChoices.length > 0 && props.threadId !== null ? (
-        <Sheet title={gt("Choose passage")} onClose={() => setPassageSelection(null)}>
+        <Sheet title={gt`Choose passage`} onClose={() => setPassageSelection(null)}>
           <ScrollView
             contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={{ padding: 20 }}
           >
             <ListSection
-              title={gt("This text appears more than once. Choose the passage you selected.")}
+              title={gt`This text appears more than once. Choose the passage you selected.`}
             >
               {passageChoices.map((match) => (
                 <ListActionRow
                   key={`${match.startLine}:${match.endLine}`}
                   label={
                     match.startLine === match.endLine
-                      ? gt("Line {line}", { line: match.startLine })
-                      : gt("Lines {start}-{end}", {
-                          start: match.startLine,
-                          end: match.endLine,
-                        })
+                      ? gt`Line ${{ line: match.startLine }}`
+                      : gt`Lines ${{ start: match.startLine }}-${{ end: match.endLine }}`
                   }
                   description={match.preview}
                   onPress={() => openAnnotationSheet(match)}

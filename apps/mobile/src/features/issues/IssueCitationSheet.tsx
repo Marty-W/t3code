@@ -32,9 +32,9 @@ export function IssueCitationSheet(props: {
   const sourceLabel =
     citation.source.kind === "comment"
       ? citation.source.author
-        ? gt("{key} · {author}", { key: displayKey, author: citation.source.author })
-        : gt("{key} · Comment", { key: displayKey })
-      : gt("{key} · Description", { key: displayKey });
+        ? gt`${{ key: displayKey }} · ${{ author: citation.source.author }}`
+        : gt`${{ key: displayKey }} · Comment`
+      : gt`${{ key: displayKey }} · Description`;
 
   const commentQuote = () => formatIssueCommentQuote({ text: citation.text, note });
   const threadQuote = () =>
@@ -46,7 +46,7 @@ export function IssueCitationSheet(props: {
     });
 
   return (
-    <Sheet title={gt("Cite", { $context: "noun, a quoted passage" })} onClose={props.onClose}>
+    <Sheet title={gt({ context: "noun, a quoted passage" })`Cite`} onClose={props.onClose}>
       <ScrollView
         contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}
         automaticallyAdjustKeyboardInsets
@@ -75,10 +75,10 @@ export function IssueCitationSheet(props: {
           </View>
         </View>
 
-        <ListSection title={gt("Note", { $context: "noun, optional annotation on a quote" })}>
+        <ListSection title={gt({ context: "noun, optional annotation on a quote" })`Note`}>
           <TextInput
-            accessibilityLabel={gt("Add an optional note")}
-            placeholder={gt("Add an optional note…")}
+            accessibilityLabel={gt`Add an optional note`}
+            placeholder={gt`Add an optional note…`}
             value={note}
             onChangeText={setNote}
             multiline
@@ -86,12 +86,12 @@ export function IssueCitationSheet(props: {
           />
         </ListSection>
 
-        <ListSection title={gt("Quote in")}>
+        <ListSection title={gt`Quote in`}>
           {props.canComment ? (
             <ListActionRow
               icon="bubble.left"
-              label={gt("Issue comment")}
-              description={gt("Insert blockquote into this issue's comment box")}
+              label={gt`Issue comment`}
+              description={gt`Insert blockquote into this issue's comment box`}
               onPress={() => props.onQuoteInComment(commentQuote())}
             />
           ) : null}
@@ -99,20 +99,20 @@ export function IssueCitationSheet(props: {
             <ListActionRow
               key={thread.id}
               icon={thread.isSource ? "arrow.uturn.backward" : "bubble.left"}
-              label={thread.title || gt("Untitled thread")}
-              description={thread.isSource ? gt("Current thread") : gt("Linked thread")}
+              label={thread.title || gt`Untitled thread`}
+              description={thread.isSource ? gt`Current thread` : gt`Linked thread`}
               onPress={() => props.onQuoteInThread(thread.id, threadQuote())}
             />
           ))}
           <ListActionRow
             icon="square.and.pencil"
-            label={gt("New thread")}
-            description={gt("Start a new thread with this quote")}
+            label={gt`New thread`}
+            description={gt`Start a new thread with this quote`}
             onPress={() => props.onQuoteInNewThread(threadQuote())}
           />
           <ListActionRow
             icon="doc.on.doc"
-            label={gt("Copy quote")}
+            label={gt`Copy quote`}
             onPress={() => {
               void copyTextWithHaptic(commentQuote());
               props.onClose();

@@ -1,17 +1,14 @@
 import { useSyncExternalStore } from "react";
-<<<<<<< HEAD
-import { type OrchestrationMessageContext, ReviewCommentContextRecord } from "@t3tools/contracts";
-import * as Schema from "effect/Schema";
-import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
-=======
 import {
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   type ComposerContextId,
   type OrchestrationMessageContext,
-  type ReviewCommentContextRecord,
+  ReviewCommentContextRecord,
 } from "@t3tools/contracts";
->>>>>>> b543c802 (fix(mobile): address review findings for Android file annotations)
+import * as Schema from "effect/Schema";
+import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
+import { formatDiffExcerpt } from "@t3tools/shared/diffExcerpt";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,
@@ -448,9 +445,8 @@ function parseReviewCommentBlocks(
   return blocks;
 }
 
-<<<<<<< HEAD
 const isReviewCommentContextRecord = Schema.is(ReviewCommentContextRecord);
-=======
+
 const TRUNCATION_MARKER = "\n...[truncated]";
 
 function clampReviewField(value: string, max: number): string {
@@ -472,7 +468,7 @@ export function buildReviewCommentContextRecord(
     ? getSelectedReviewCommentLines(target)
         .map((line) => line.content)
         .join("\n")
-    : formatReviewSelectedDiff(target);
+    : formatDiffExcerpt(getSelectedReviewCommentLines(target));
   const fenceLanguage = (
     isFileTarget ? (target.fenceLanguage ?? inferFileCommentFenceLanguage(target.filePath)) : "diff"
   ).slice(0, 64);
@@ -495,7 +491,6 @@ export function buildReviewCommentContextRecord(
     fenceLanguage,
   };
 }
->>>>>>> b543c802 (fix(mobile): address review findings for Android file annotations)
 
 export function formatReviewCommentContext(target: ReviewCommentTarget, comment: string): string {
   if (target.source !== "file") {

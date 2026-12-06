@@ -136,6 +136,8 @@ function makeDiffTarget(): ReviewCommentTarget {
         change: "add",
         oldLineNumber: null,
         newLineNumber: 4,
+        oldPosition: 4,
+        newPosition: 4,
         content: "const limit = 4;",
         additionTokenIndex: 0,
         deletionTokenIndex: null,

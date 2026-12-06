@@ -577,7 +577,7 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
   const [composerHeight, setComposerHeight] = useState(0);
   const composerRef = useRef<IssueCommentComposerHandle>(null);
   const [pendingCitation, setPendingCitation] = useState<IssueCitationDraft | null>(null);
-  const citeLabel = gt("Cite", { $context: "verb, quote selected text" });
+  const citeLabel = gt({ context: "verb, quote selected text" })`Cite`;
   const sourceThread = useThreadShell(
     params.sourceThreadId
       ? { environmentId: target.environmentId, threadId: ThreadId.make(params.sourceThreadId) }
@@ -588,7 +588,7 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
     params.sourceThreadId
       ? {
           id: params.sourceThreadId,
-          title: sourceThread?.title ?? gt("Current thread"),
+          title: sourceThread?.title ?? gt`Current thread`,
         }
       : null,
     linkedThreads,

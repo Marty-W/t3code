@@ -1,5 +1,5 @@
 import { threadIssueKeyOf, type EnvironmentId, type ThreadIssueLink } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { memo } from "react";
 import { Pressable, View } from "react-native";
 
@@ -36,12 +36,16 @@ export const LinkedIssueRow = memo(function LinkedIssueRow(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[
-        gt("Issue {key}, {title}", { key: link.displayKey, title }),
+        gt`Issue ${{ key: link.displayKey }}, ${{ title }}`,
         status?.label,
         commentCount > 0
-          ? gt("{count, plural, one {{count} comment} other {{count} comments}}", {
-              count: commentCount,
-            })
+          ? gt`${plural(
+              { count: commentCount },
+              {
+                one: part`${{ count: commentCount }} comment`,
+                other: part`${{ count: commentCount }} comments`,
+              },
+            )}`
           : undefined,
       ]
         .filter(Boolean)
@@ -49,7 +53,7 @@ export const LinkedIssueRow = memo(function LinkedIssueRow(props: {
       onPress={() => {
         void props.onOpen(link).then((opened) => {
           if (!opened) {
-            Dialog.alert(gt("Unable to open issue"), gt("The issue could not be opened."));
+            Dialog.alert(gt`Unable to open issue`, gt`The issue could not be opened.`);
           }
         });
       }}

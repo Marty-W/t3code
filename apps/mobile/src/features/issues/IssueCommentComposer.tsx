@@ -79,7 +79,7 @@ export function IssueCommentComposer({
   const [selection, setSelection] = useState<ComposerEditorSelection>({ start: 0, end: 0 });
   useImperativeHandle(ref, () => ({
     insertQuote: (markdown: string) => {
-      const next = mergeQuotedTextIntoDraft(latestDraft.current, markdown);
+      const next = mergeQuotedTextIntoDraft(registry.get(draftAtom).body, markdown);
       changeDraft(next);
       const caret = { start: next.length, end: next.length };
       setSelection(caret);

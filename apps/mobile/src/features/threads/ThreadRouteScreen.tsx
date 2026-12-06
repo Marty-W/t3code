@@ -1528,8 +1528,8 @@ function ThreadRouteContent(
                 return {
                   accessibilityLabel:
                     issues.length === 1 && issues[0]
-                      ? gt("Open issue {key}", { key: issues[0].displayKey })
-                      : gt("Linked issues ({count})", { count: issues.length }),
+                      ? gt`Open issue ${{ key: issues[0].displayKey }}`
+                      : gt`Linked issues (${{ count: issues.length }})`,
                   icon: "git.issue" as const,
                   separateBackground: false,
                   onPress: () => openThreadIssues(selectedThread),

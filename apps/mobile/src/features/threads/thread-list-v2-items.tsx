@@ -1472,16 +1472,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const handleOpenPullRequests = useCallback(() => {
     if (pr) onOpenThreadPullRequests(thread, pr);
   }, [onOpenThreadPullRequests, pr, thread]);
-  const threadIssues = thread.issues ?? [];
-  const issueBadgeLabel =
-    onOpenThreadIssues && threadIssues.length > 0
-      ? threadIssues.length === 1 && threadIssues[0]
-        ? gt("Open issue {key}", { key: threadIssues[0].displayKey })
-        : gt("Linked issues ({count})", { count: threadIssues.length })
-      : null;
-  const handleOpenIssues = useCallback(() => {
-    if ((thread.issues?.length ?? 0) > 0) onOpenThreadIssues?.(thread);
-  }, [onOpenThreadIssues, thread]);
 
   const theme = useUniwindTheme();
   const sidebarPane = props.pane === "sidebar";
@@ -1606,6 +1596,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     thread.archivedAt === null;
   const navigation = useNavigation();
   const handleOpenIssues = useCallback(() => {
+    if (onOpenThreadIssues && issueCount > 0) {
+      onOpenThreadIssues(thread);
+      return;
+    }
     if (issueCount === 1 && firstIssue) {
       navigation.dispatch(
         StackActions.push("Issue", {
@@ -1620,7 +1614,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       return;
     }
     onSelectThread(thread);
-  }, [firstIssue, issueCount, navigation, onSelectThread, thread]);
+  }, [firstIssue, issueCount, navigation, onOpenThreadIssues, onSelectThread, thread]);
   const handleRegenerateTitle = useCallback(
     () => onRegenerateThreadTitle(thread),
     [onRegenerateThreadTitle, thread],

@@ -10,9 +10,8 @@ import { buildNativeSourceCommentData } from "../files/nativeSourceFileAdapter";
 import {
   buildFileCommentTarget,
   buildReviewCommentTarget,
-  clearReviewCommentTarget,
-  completeReviewCommentRange,
   formatReviewCommentContext,
+  formatReviewSelectedRangeLabel,
   getReviewCommentSelection,
   inferFileCommentFenceLanguage,
   reviewCommentSelectionScope,
@@ -273,6 +272,8 @@ describe("file annotation serialization", () => {
       change: "context",
       oldLineNumber: null,
       newLineNumber: 2,
+      oldPosition: 2,
+      newPosition: 2,
       content: "line 2",
       additionTokenIndex: null,
       deletionTokenIndex: null,
@@ -436,7 +437,6 @@ describe("file annotation serialization", () => {
     ]);
   });
 });
-
 
 describe("review comment selection store", () => {
   const changes = { id: "git:branch-range", content: "hash-1" };

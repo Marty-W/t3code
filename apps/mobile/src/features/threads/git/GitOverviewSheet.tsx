@@ -569,7 +569,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       ) : null}
 
       {repository === undefined && linkedIssues.length > 0 ? (
-        <ListSection title={gt("Linked issues")}>
+        <ListSection title={gt`Linked issues`}>
           {linkedIssues.map((link, index) => (
             <LinkedIssueRow
               key={linkedIssueKey(link)}
