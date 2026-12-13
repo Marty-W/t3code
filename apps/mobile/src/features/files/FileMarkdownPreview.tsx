@@ -63,8 +63,8 @@ import {
   type MarkdownFileAnnotationMatch,
 } from "./markdownFileAnnotation";
 import { ReviewSelectionActionBar } from "../review/ReviewSelectionActionBar";
+import { nativeSourceRowId } from "./nativeSourceFileAdapter";
 import { SourceFileSurface } from "./SourceFileSurface";
-import { useFileCommentSelectionController } from "./useFileCommentSelectionController";
 
 interface MarkdownPreviewStyles {
   readonly nativeTextStyle: NativeMarkdownTextStyle;
@@ -444,30 +444,84 @@ function LargeMarkdownSourceFallback(props: {
   readonly threadId: ThreadId | null;
   readonly onRefresh?: () => Promise<void> | void;
 }) {
+  const gt = useGT();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const commentSelection = useFileCommentSelectionController({
-    environmentId: props.environmentId,
-    threadId: Platform.OS === "android" ? props.threadId : null,
-    filePath: props.path,
-    contents: props.contents,
-  });
+  const [sheetId] = useState(nextReviewSheetId);
+  const [selectedRange, setSelectedRange] = useState<{
+    readonly startLine: number;
+    readonly endLine: number;
+  } | null>(null);
+  const annotationsEnabled = Platform.OS === "android" && props.threadId !== null;
+  const selectedRowIds =
+    annotationsEnabled && selectedRange
+      ? Array.from({ length: selectedRange.endLine - selectedRange.startLine + 1 }, (_, index) =>
+          nativeSourceRowId(selectedRange.startLine - 1 + index),
+        )
+      : undefined;
+  const handlePressLine = (input: {
+    readonly rowId: string;
+    readonly gesture: "tap" | "longPress";
+  }) => {
+    const match = /^source:(\d+)$/.exec(input.rowId);
+    if (!match) return;
+    const line = Number(match[1]) + 1;
+    if (input.gesture === "longPress" && selectedRange !== null) {
+      setSelectedRange({
+        startLine: Math.min(selectedRange.startLine, line),
+        endLine: Math.max(selectedRange.endLine, line),
+      });
+      return;
+    }
+    setSelectedRange({ startLine: line, endLine: line });
+  };
+  const openComment = () => {
+    if (!selectedRange || props.threadId === null) return;
+    const target = buildFileCommentTarget({
+      filePath: props.path,
+      contents: props.contents,
+      startLine: selectedRange.startLine,
+      endLine: selectedRange.endLine,
+    });
+    const scope = reviewCommentSelectionScope(
+      sheetId,
+      scopedThreadKey(props.environmentId, props.threadId),
+      { id: target.sectionId, content: props.contents },
+    );
+    if (!scope) return;
+    setReviewCommentTarget(scope, target);
+    setSelectedRange(null);
+    navigation.navigate("ThreadReviewComment", {
+      environmentId: props.environmentId,
+      threadId: props.threadId,
+    });
+  };
+  const selectionAction =
+    annotationsEnabled && selectedRange
+      ? {
+          title:
+            selectedRange.startLine === selectedRange.endLine
+              ? gt`Line ${{ line: selectedRange.startLine }}`
+              : gt`Lines ${{ first: selectedRange.startLine }}-${{ last: selectedRange.endLine }}`,
+          subtitle: null,
+          onOpenComment: openComment,
+          onQuote: null,
+        }
+      : null;
   return (
     <View className="relative flex-1">
       <SourceFileSurface
         contents={props.contents}
         path={props.path}
-        selectedLines={commentSelection.selectedLines}
-        onPressLine={commentSelection.onPressLine}
+        selectedRowIds={selectedRowIds}
+        onPressLine={annotationsEnabled ? handlePressLine : undefined}
         onRefresh={props.onRefresh}
       />
-      {commentSelection.selectionAction ? (
-        <ReviewSelectionActionBar
-          bottomInset={insets.bottom}
-          title={commentSelection.selectionAction.title}
-          onOpenComment={commentSelection.selectionAction.onOpenComment}
-          onClear={commentSelection.clearSelection}
-        />
-      ) : null}
+      <ReviewSelectionActionBar
+        bottomInset={insets.bottom}
+        action={selectionAction}
+        onClear={() => setSelectedRange(null)}
+      />
     </View>
   );
 }

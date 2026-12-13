@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- pre-existing React Native jsdom test predating no-mock-soup-in-tests */
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -8,7 +9,6 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { toKindScopedComposerContextId } from "@t3tools/shared/composerContextReferences";
 
 type ControlPillProps = {
   readonly accessibilityLabel?: string;
@@ -20,7 +20,7 @@ type ControlPillProps = {
 
 const mocks = vi.hoisted(() => ({
   goBack: vi.fn(),
-  appendReviewCommentToDraft: vi.fn(),
+  appendReviewCommentToDraft: vi.fn((..._args: unknown[]) => true),
   headerTitle: null as string | null,
   inputPlaceholder: null as string | null,
   changeText: null as ((text: string) => void) | null,
@@ -72,6 +72,12 @@ vi.mock("../../components/ui/ControlPill", () => ({
     }
     return null;
   },
+}));
+vi.mock("../threads/ComposerAttachmentButton", () => ({
+  ComposerAttachmentButton: ({ children }: { children?: ReactNode }) => children,
+}));
+vi.mock("../../state/preferences", () => ({
+  loadResizeImageAttachments: vi.fn(() => Promise.resolve(true)),
 }));
 vi.mock("../../lib/composerImages", () => ({
   convertPastedImagesToAttachments: vi.fn(),
@@ -203,21 +209,19 @@ describe("ReviewCommentComposerSheet", () => {
     const appended = mocks.appendReviewCommentToDraft.mock.calls[0]?.[0] as {
       environmentId: EnvironmentId;
       threadId: ThreadId;
-      record: Omit<ReviewCommentContextRecord, "contextId">;
+      draft: { text: string; records: ReadonlyArray<ReviewCommentContextRecord> };
     };
     expect(appended.environmentId).toBe(ENVIRONMENT_ID);
     expect(appended.threadId).toBe(THREAD_ID);
 
-    const validated = decodeReviewCommentRecord({
-      ...appended.record,
-      contextId: toKindScopedComposerContextId("review-comment", "test-1"),
-    });
+    expect(appended.draft.records).toHaveLength(1);
+    const validated = decodeReviewCommentRecord(appended.draft.records[0]!);
     expect(validated).toEqual(
       expect.objectContaining({
         kind: "review-comment",
         label: "app.ts L4",
         sectionId: "file:src/app.ts",
-        sectionTitle: "File comment",
+        sectionTitle: "File excerpt",
         filePath: "src/app.ts",
         startIndex: 3,
         endIndex: 3,
@@ -260,12 +264,10 @@ describe("ReviewCommentComposerSheet", () => {
 
     expect(mocks.appendReviewCommentToDraft).toHaveBeenCalledTimes(1);
     const appended = mocks.appendReviewCommentToDraft.mock.calls[0]?.[0] as {
-      record: Omit<ReviewCommentContextRecord, "contextId">;
+      draft: { text: string; records: ReadonlyArray<ReviewCommentContextRecord> };
     };
-    const validated = decodeReviewCommentRecord({
-      ...appended.record,
-      contextId: toKindScopedComposerContextId("review-comment", "test-2"),
-    });
+    expect(appended.draft.records).toHaveLength(1);
+    const validated = decodeReviewCommentRecord(appended.draft.records[0]!);
     expect(validated).toEqual(
       expect.objectContaining({
         sectionId: "file:src/app.ts",
