@@ -17,13 +17,34 @@ import {
   type SkillOrigin,
   type SkillWorkspaceIo,
   type SkillWorkspaceLocation,
+  type SkillWorktreeRoot,
 } from "./skillTypes";
 
 interface SkillWorkspaceRoot {
   readonly projectId: ProjectId;
   readonly cwd: string;
-  readonly kind: "workspace-root" | "tracked-folder";
+  readonly kind: "workspace-root" | "worktree" | "tracked-folder";
 }
+
+interface ProviderSkillObservation {
+  readonly enabled: boolean;
+  readonly invoke: SkillCatalogItem["invoke"];
+  readonly descBytes: number | null;
+}
+
+interface CatalogAccumulator {
+  readonly key: string;
+  winner: Pick<SkillCatalogItem, "name" | "origin" | "workspace" | "rawPath">;
+  description: string;
+  frontmatterInvoke: SkillCatalogItem["invoke"] | null;
+  readonly providerStates: Map<ProviderInstanceId, ProviderSkillObservation>;
+}
+
+const ROOT_KIND_PRIORITY: Record<SkillWorkspaceRoot["kind"], number> = {
+  "workspace-root": 0,
+  worktree: 1,
+  "tracked-folder": 2,
+};
 
 function activeProject(project: SkillCatalogProject) {
   return !project.archivedAt && !project.isScratch;
@@ -53,9 +74,18 @@ function skillDirectory(path: string) {
     .replace(/\/SKILL\.md$/i, "");
 }
 
-export function buildSkillWorkspaceRoots(projects: readonly SkillCatalogProject[]) {
+function normalizeDescription(value: string | undefined) {
+  return value ? value.trim().replace(/\s+/g, " ") : "";
+}
+
+export function buildSkillWorkspaceRoots(
+  projects: readonly SkillCatalogProject[],
+  worktrees: readonly SkillWorktreeRoot[] = [],
+) {
   const roots: SkillWorkspaceRoot[] = [];
-  for (const project of projects.filter(activeProject)) {
+  const active = projects.filter(activeProject);
+  const activeProjectIds = new Set(active.map((project) => project.id));
+  for (const project of active) {
     roots.push({
       projectId: project.id,
       cwd: normalizeProjectPathForDispatch(project.workspaceRoot),
@@ -69,10 +99,17 @@ export function buildSkillWorkspaceRoots(projects: readonly SkillCatalogProject[
       });
     }
   }
+  for (const worktree of worktrees) {
+    if (!activeProjectIds.has(worktree.projectId)) continue;
+    roots.push({
+      projectId: worktree.projectId,
+      cwd: normalizeProjectPathForDispatch(worktree.cwd),
+      kind: "worktree",
+    });
+  }
   return roots.sort(
     (a, b) =>
-      b.cwd.length - a.cwd.length ||
-      Number(a.kind === "tracked-folder") - Number(b.kind === "tracked-folder"),
+      b.cwd.length - a.cwd.length || ROOT_KIND_PRIORITY[a.kind] - ROOT_KIND_PRIORITY[b.kind],
   );
 }
 
@@ -131,11 +168,12 @@ export function classifySkillOrigin(
 ): SkillOrigin {
   const directory = skillDirectory(rawPath).toLowerCase();
   const project = workspace && projects.find((candidate) => candidate.id === workspace.projectId);
+  const relativeLower = workspace?.relativeDir.toLowerCase() ?? "";
   for (const { directoryPath, origin } of agentsDirectories) {
     if (
       directory.includes(`/agents/${directoryPath}/`) ||
       (origin === "t3-pstack" && directory.includes(`/${directoryPath}/`)) ||
-      (project && isAgentsProject(project) && workspace.relativeDir.startsWith(`${directoryPath}/`))
+      (project && isAgentsProject(project) && relativeLower.startsWith(`${directoryPath}/`))
     )
       return origin;
   }
@@ -168,47 +206,138 @@ function normalizedName(name: string) {
   return name.trim().toLowerCase();
 }
 
+function canonicalSkillName(name: string, origin: SkillOrigin) {
+  const trimmed = name.trim();
+  return origin === "t3-pstack" ? trimmed.replace(/^(?:t3-)?pstack:/i, "") : trimmed;
+}
+
+function workspaceFileKey(workspace: SkillWorkspaceLocation | null) {
+  if (!workspace) return null;
+  return `${workspace.projectId}:${normalizeProjectPathForComparison(workspace.cwd)}:${normalizeProjectPathForComparison(workspace.skillMdPath)}`;
+}
+
 function skillKey(
   name: string,
   origin: SkillOrigin,
   workspace: SkillWorkspaceLocation | null,
   rawPath: string,
 ) {
-  if (origin !== "repo-local") return normalizedName(name);
+  const canonical = normalizedName(canonicalSkillName(name, origin));
+  if (origin !== "repo-local") return canonical;
   return workspace
-    ? `repo-local:${workspace.projectId}:${normalizedName(name)}`
+    ? `repo-local:${workspace.projectId}:${canonical}`
     : `repo-local:${normalizeProjectPathForComparison(skillDirectory(rawPath))}`;
+}
+
+function recordProviderState(
+  states: Map<ProviderInstanceId, ProviderSkillObservation>,
+  providerId: ProviderInstanceId,
+  next: ProviderSkillObservation,
+) {
+  const previous = states.get(providerId);
+  if (!previous) {
+    states.set(providerId, next);
+    return;
+  }
+  states.set(providerId, {
+    enabled: previous.enabled || next.enabled,
+    invoke: previous.invoke === "typed" || next.invoke === "typed" ? "typed" : "auto",
+    descBytes: next.descBytes ?? previous.descBytes,
+  });
+}
+
+function resolveMergedInvoke(entry: CatalogAccumulator): SkillCatalogItem["invoke"] {
+  if (entry.frontmatterInvoke === "typed") return "typed";
+  if (entry.providerStates.size === 0) return entry.frontmatterInvoke ?? "auto";
+  const states = [...entry.providerStates.values()];
+  const enabledStates = states.filter((state) => state.enabled);
+  const relevant = enabledStates.length > 0 ? enabledStates : states;
+  return relevant.every((state) => state.invoke === "typed") ? "typed" : "auto";
 }
 
 export function buildSkillsCatalog(input: {
   readonly providers: readonly SkillCatalogProvider[];
   readonly projects: readonly SkillCatalogProject[];
   readonly discovered?: readonly DiscoveredWorkspaceSkill[];
+  readonly worktrees?: readonly SkillWorktreeRoot[];
 }) {
-  const roots = buildSkillWorkspaceRoots(input.projects);
+  const roots = buildSkillWorkspaceRoots(input.projects, input.worktrees);
   const providers = input.providers.filter((provider) => provider.enabled !== false);
-  const catalog = new Map<string, SkillCatalogItem>();
-  function merge(candidate: Omit<SkillCatalogItem, "id" | "descBytes">) {
-    const { name, origin, workspace, rawPath } = candidate;
-    const key = skillKey(name, origin, workspace, rawPath);
-    const previous = catalog.get(key);
-    const winner =
-      !previous ||
-      skillOrigins.indexOf(origin) < skillOrigins.indexOf(previous.origin) ||
-      (origin === previous.origin && workspace && !previous.workspace)
-        ? candidate
-        : previous;
-    const description = winner.description || previous?.description || candidate.description;
-    catalog.set(key, {
-      ...winner,
-      id: winner.origin === "repo-local" ? key : `${winner.origin}:${key}`,
-      description,
-      descBytes: utf8ByteLength(description),
-      providers: [...new Set([...(previous?.providers ?? []), ...candidate.providers])].sort(),
-      invoke: previous?.invoke === "typed" || candidate.invoke === "typed" ? "typed" : "auto",
-      enabled: candidate.enabled || previous?.enabled === true,
-    });
+  const catalog = new Map<string, CatalogAccumulator>();
+  const keysByWorkspace = new Map<string, string>();
+
+  function merge(candidate: {
+    readonly name: string;
+    readonly origin: SkillOrigin;
+    readonly workspace: SkillWorkspaceLocation | null;
+    readonly rawPath: string;
+    readonly description: string;
+    readonly frontmatterInvoke?: SkillCatalogItem["invoke"];
+    readonly provider?: {
+      readonly instanceId: ProviderInstanceId;
+      readonly enabled: boolean;
+      readonly invoke: SkillCatalogItem["invoke"];
+      readonly descBytes: number | null;
+    };
+  }) {
+    const name = canonicalSkillName(candidate.name, candidate.origin);
+    const wsKey = workspaceFileKey(candidate.workspace);
+    const derivedKey = skillKey(name, candidate.origin, candidate.workspace, candidate.rawPath);
+    const key = (wsKey && keysByWorkspace.get(wsKey)) ?? derivedKey;
+    const existing = catalog.get(key);
+    const candidateWinner = {
+      name,
+      origin: candidate.origin,
+      workspace: candidate.workspace,
+      rawPath: candidate.rawPath,
+    };
+
+    if (!existing) {
+      const providerStates = new Map<ProviderInstanceId, ProviderSkillObservation>();
+      if (candidate.provider) {
+        recordProviderState(providerStates, candidate.provider.instanceId, {
+          enabled: candidate.provider.enabled,
+          invoke: candidate.provider.invoke,
+          descBytes: candidate.provider.descBytes,
+        });
+      }
+      catalog.set(key, {
+        key,
+        winner: candidateWinner,
+        description: candidate.description,
+        frontmatterInvoke: candidate.frontmatterInvoke ?? null,
+        providerStates,
+      });
+      if (wsKey) keysByWorkspace.set(wsKey, key);
+      return;
+    }
+
+    const previous = existing.winner;
+    const candidateWins =
+      skillOrigins.indexOf(candidate.origin) < skillOrigins.indexOf(previous.origin) ||
+      (candidate.origin === previous.origin && candidate.workspace && !previous.workspace);
+    if (candidateWins) {
+      existing.winner = candidateWinner;
+      if (candidate.description) existing.description = candidate.description;
+    } else if (!existing.description && candidate.description) {
+      existing.description = candidate.description;
+    }
+    if (candidate.frontmatterInvoke) {
+      existing.frontmatterInvoke =
+        existing.frontmatterInvoke === "typed" || candidate.frontmatterInvoke === "typed"
+          ? "typed"
+          : "auto";
+    }
+    if (candidate.provider) {
+      recordProviderState(existing.providerStates, candidate.provider.instanceId, {
+        enabled: candidate.provider.enabled,
+        invoke: candidate.provider.invoke,
+        descBytes: candidate.provider.descBytes,
+      });
+    }
+    if (wsKey && !keysByWorkspace.has(wsKey)) keysByWorkspace.set(wsKey, key);
   }
+
   for (const { name, origin, workspace, rawPath, frontmatter } of input.discovered ?? []) {
     merge({
       name,
@@ -216,40 +345,91 @@ export function buildSkillsCatalog(input: {
       workspace,
       rawPath,
       description: frontmatter?.description ?? "",
-      invoke: frontmatter?.invoke ?? "auto",
-      enabled: true,
-      providers: [],
+      ...(frontmatter ? { frontmatterInvoke: frontmatter.invoke } : {}),
     });
   }
+
   for (const provider of providers) {
     for (const source of [provider, ...(provider.workspaceSnapshots ?? [])]) {
       for (const skill of source.skills) {
         const workspace = resolveSkillWorkspace(skill.path, roots);
+        const description =
+          normalizeDescription(skill.description) || normalizeDescription(skill.shortDescription);
         merge({
-          name: skill.name.trim(),
+          name: skill.name,
           origin: classifySkillOrigin(skill.path, workspace, input.projects),
           workspace,
           rawPath: skill.path,
-          description: skill.description?.trim() || skill.shortDescription?.trim() || "",
-          invoke: skill.userInvocationOnly ? "typed" : "auto",
-          enabled: skill.enabled,
-          providers: [provider.instanceId],
+          description,
+          provider: {
+            instanceId: provider.instanceId,
+            enabled: skill.enabled,
+            invoke: skill.userInvocationOnly ? "typed" : "auto",
+            descBytes: description ? utf8ByteLength(description) : null,
+          },
         });
       }
     }
   }
-  const items = [...catalog.values()].sort(
-    (a, b) =>
-      normalizedName(a.name).localeCompare(normalizedName(b.name)) ||
-      a.origin.localeCompare(b.origin) ||
-      a.id.localeCompare(b.id),
-  );
+
+  const entries = [...catalog.values()]
+    .map((entry) => {
+      const { winner, description, providerStates } = entry;
+      const item: SkillCatalogItem = {
+        ...winner,
+        id: winner.origin === "repo-local" ? entry.key : `${winner.origin}:${entry.key}`,
+        description,
+        descBytes: utf8ByteLength(description),
+        providers: [...providerStates.keys()].sort(),
+        invoke: resolveMergedInvoke(entry),
+        enabled:
+          providerStates.size === 0
+            ? true
+            : [...providerStates.values()].some((state) => state.enabled),
+      };
+      return { entry, item };
+    })
+    .sort(
+      (a, b) =>
+        normalizedName(a.item.name).localeCompare(normalizedName(b.item.name)) ||
+        a.item.origin.localeCompare(b.item.origin) ||
+        a.item.id.localeCompare(b.item.id),
+    );
+
+  const items = entries.map(({ item }) => item);
+  const byOrigin = skillOrigins.map((origin) => ({
+    origin,
+    ...summarize(items.filter((item) => item.origin === origin)),
+  }));
+  const providerIds = [...new Set(providers.map((provider) => provider.instanceId))].sort();
+  const byProvider = providerIds.map((providerId) => {
+    let skillCount = 0;
+    let autoSkillCount = 0;
+    let typedSkillCount = 0;
+    let autoDescBytes = 0;
+    for (const { entry, item } of entries) {
+      const state = entry.providerStates.get(providerId);
+      if (!state) continue;
+      skillCount += 1;
+      if (!state.enabled) continue;
+      const invoke = entry.frontmatterInvoke === "typed" ? "typed" : state.invoke;
+      if (invoke === "typed") {
+        typedSkillCount += 1;
+      } else {
+        autoSkillCount += 1;
+        autoDescBytes += state.descBytes ?? item.descBytes;
+      }
+    }
+    return { providerId, skillCount, autoSkillCount, typedSkillCount, autoDescBytes };
+  });
+
   return {
     items,
-    summary: computeSkillByteSummary(
-      items,
-      providers.map((provider) => provider.instanceId),
-    ),
+    summary: {
+      totalAutoDescBytes: byOrigin.reduce((total, entry) => total + entry.autoDescBytes, 0),
+      byOrigin,
+      byProvider,
+    } satisfies SkillCatalogSummary,
   };
 }
 
@@ -311,11 +491,10 @@ export async function discoverWorkspaceSkills(
   io: SkillWorkspaceIo,
   options: {
     readonly hydrateFrontmatter?: boolean;
-    readonly coveredNames?: ReadonlySet<string>;
     readonly signal?: AbortSignal;
   } = {},
 ) {
-  const { signal, coveredNames } = options;
+  const { signal } = options;
   const skills = await scan(buildSkillDiscoveryTargets(projects), signal, async (target) => {
     const { projectId, cwd, directoryPath, origin } = target;
     const { entries } = await io.listEntries({ cwd, directoryPath }, signal);
@@ -326,10 +505,9 @@ export async function discoverWorkspaceSkills(
       return [{ name, origin, workspace, rawPath: joinPath(cwd, workspace.skillMdPath) }];
     });
   });
-  if (!options.hydrateFrontmatter && !coveredNames) return skills;
+  if (options.hydrateFrontmatter === false) return skills;
   return scan(skills, signal, async (skill) => {
-    const { workspace, name, origin, rawPath } = skill;
-    if (coveredNames?.has(skillKey(name, origin, workspace, rawPath))) return [skill];
+    const { workspace, name } = skill;
     const file = await io.readFile(
       { cwd: workspace.cwd, relativePath: workspace.skillMdPath, allowMissing: true },
       signal,

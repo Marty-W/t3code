@@ -27,6 +27,11 @@ export interface SkillWorkspaceLocation {
   readonly skillMdPath: string;
 }
 
+export interface SkillWorktreeRoot {
+  readonly projectId: ProjectId;
+  readonly cwd: string;
+}
+
 export interface SkillCatalogItem {
   readonly id: string;
   readonly name: string;

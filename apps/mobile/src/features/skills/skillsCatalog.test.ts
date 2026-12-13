@@ -34,7 +34,7 @@ const core = "/home/martin/agents/skills/core";
 const pstack = "/home/martin/agents/t3-pstack/plugins/pstack/skills";
 const openbot = "/home/martin/agents/skills/openbot";
 
-it("resolves only paths inside active workspaces, preferring the closest root then the owning project", () => {
+it("resolves active workspaces and worktrees, preferring the closest root then owning project", () => {
   expect(resolveSkillWorkspace(core + "/recall/SKILL.md", roots)).toEqual({
     projectId: agents.id,
     cwd: agents.workspaceRoot,
@@ -49,6 +49,18 @@ it("resolves only paths inside active workspaces, preferring the closest root th
   });
   expect(resolveSkillWorkspace("/home/martin/agents-extra/recall", roots)).toBeNull();
   expect(resolveSkillWorkspace("/usr/share/system/SKILL.md", roots)).toBeNull();
+  const worktreeCwd = "/home/martin/.t3/worktrees/agents/feat-1";
+  const withWorktrees = buildSkillWorkspaceRoots(projects, [
+    { projectId: agents.id, cwd: worktreeCwd },
+  ]);
+  expect(
+    resolveSkillWorkspace(worktreeCwd + "/.claude/skills/verify-mobile/SKILL.md", withWorktrees),
+  ).toEqual({
+    projectId: agents.id,
+    cwd: worktreeCwd,
+    relativeDir: ".claude/skills/verify-mobile",
+    skillMdPath: ".claude/skills/verify-mobile/SKILL.md",
+  });
   const windows = buildSkillWorkspaceRoots([{ ...agents, workspaceRoot: "C:\\Work\\agents\\" }]);
   expect(
     resolveSkillWorkspace("c:/Work/agents/skills/core/recall\\SKILL.md", windows),
@@ -94,7 +106,7 @@ it("recognizes workspace and provider paths even before project registration", (
   expect(buildSkillDiscoveryTargets([...projects, agents])).toHaveLength(8);
 });
 
-it("merges provider and workspace copies by precedence without collapsing same-name repo skills", () => {
+it("merges provider, Claude plugin-prefixed, and workspace copies by precedence without collapsing same-name repo skills", () => {
   const { items, summary } = buildSkillsCatalog({
     projects,
     providers: [
@@ -104,12 +116,18 @@ it("merges provider and workspace copies by precedence without collapsing same-n
         skills: [
           {
             name: "Recall",
-            enabled: false,
+            enabled: true,
             path: "~/.codex/skills/recall",
             description: "Remember",
           },
           { name: "fleet-meta", enabled: true, path: sources + "/fleet-meta" },
           { name: "review", enabled: true, path: agents.workspaceRoot + "/.agents/skills/review" },
+          {
+            name: "deslop",
+            enabled: true,
+            path: pstack + "/deslop/SKILL.md",
+            description: "Clean up",
+          },
         ],
         workspaceSnapshots: [
           {
@@ -130,9 +148,15 @@ it("merges provider and workspace copies by precedence without collapsing same-n
         skills: [
           {
             name: " recall ",
-            enabled: false,
+            enabled: true,
             path: "~/.claude/skills/recall",
             userInvocationOnly: true,
+          },
+          {
+            name: "t3-pstack:deslop",
+            enabled: true,
+            path: pstack + "/deslop/SKILL.md",
+            description: "Clean up",
           },
         ],
       },
@@ -155,24 +179,99 @@ it("merges provider and workspace copies by precedence without collapsing same-n
         workspace: resolveSkillWorkspace(openbot + "/fleet-meta", roots)!,
         rawPath: openbot + "/fleet-meta",
       },
+      {
+        name: "deslop",
+        origin: "t3-pstack",
+        workspace: resolveSkillWorkspace(pstack + "/deslop/SKILL.md", roots)!,
+        rawPath: pstack + "/deslop/SKILL.md",
+      },
     ],
   });
   expect(items.map((item) => item.id)).toEqual([
+    "t3-pstack:deslop",
     "openbot-managed:fleet-meta",
     "core:recall",
     "repo-local:agents:review",
     "repo-local:fleet:review",
   ]);
-  expect(items[0]).toMatchObject({ providers: [codex], workspace: { projectId: agents.id } });
-  expect(items[1]).toMatchObject({
+  expect(items[0]).toMatchObject({
+    name: "deslop",
+    providers: [claude, codex],
+    descBytes: 8,
+    workspace: { skillMdPath: "t3-pstack/plugins/pstack/skills/deslop/SKILL.md" },
+  });
+  expect(items[1]).toMatchObject({ providers: [codex], workspace: { projectId: agents.id } });
+  expect(items[2]).toMatchObject({
     providers: [claude, codex],
     enabled: true,
-    invoke: "typed",
+    invoke: "auto",
     description: "Remember",
     rawPath: core + "/recall",
     workspace: { skillMdPath: "skills/core/recall/SKILL.md" },
   });
-  expect(summary.byProvider.map((row) => row.providerId)).toEqual([claude, codex]);
+  expect(summary.totalAutoDescBytes).toBe(16);
+  expect(summary.byProvider).toEqual([
+    { providerId: claude, skillCount: 2, autoSkillCount: 1, typedSkillCount: 1, autoDescBytes: 8 },
+    { providerId: codex, skillCount: 5, autoSkillCount: 5, typedSkillCount: 0, autoDescBytes: 16 },
+  ]);
+});
+
+it("keeps per-provider enabled, invoke, and description bytes isolated and respects disabled skills even when discovered on disk", () => {
+  const { items, summary } = buildSkillsCatalog({
+    projects,
+    providers: [
+      {
+        instanceId: claude,
+        enabled: true,
+        skills: [
+          { name: "shared", path: core + "/shared", enabled: false, description: "ignored" },
+          {
+            name: "split",
+            path: core + "/split",
+            enabled: true,
+            userInvocationOnly: true,
+            description: "hey",
+          },
+          { name: "custom", path: core + "/custom", enabled: true, description: "hello" },
+          {
+            name: "disabled-both",
+            path: core + "/disabled-both",
+            enabled: false,
+            description: "dead",
+          },
+        ],
+      },
+      {
+        instanceId: codex,
+        enabled: true,
+        skills: [
+          { name: "shared", path: core + "/shared", enabled: true, description: "hey" },
+          { name: "split", path: core + "/split", enabled: true, description: "hey" },
+          { name: "custom", path: core + "/custom", enabled: true, description: "hey" },
+          {
+            name: "disabled-both",
+            path: core + "/disabled-both",
+            enabled: false,
+            description: "dead",
+          },
+        ],
+      },
+    ],
+    discovered: [
+      {
+        name: "disabled-both",
+        origin: "core",
+        workspace: resolveSkillWorkspace(core + "/disabled-both", roots)!,
+        rawPath: core + "/disabled-both",
+        frontmatter: parseSkillFrontmatter("---\ndescription: dead\n---\n"),
+      },
+    ],
+  });
+  expect(items.find((item) => item.name === "disabled-both")).toMatchObject({ enabled: false });
+  expect(summary.byProvider).toEqual([
+    { providerId: claude, skillCount: 4, autoSkillCount: 1, typedSkillCount: 1, autoDescBytes: 5 },
+    { providerId: codex, skillCount: 4, autoSkillCount: 3, typedSkillCount: 0, autoDescBytes: 9 },
+  ]);
 });
 
 it("counts enabled automatic UTF-8 bytes once globally and once for each providing instance", () => {
@@ -222,7 +321,7 @@ it("counts enabled automatic UTF-8 bytes once globally and once for each providi
   ]);
 });
 
-it("parses quoted and block YAML without changing the Markdown body", () => {
+it("parses quoted, block, unquoted-colon, string-boolean, and empty YAML fields without changing the Markdown body", () => {
   const markdown = [
     "---",
     "name: 'it''s me'",
@@ -246,10 +345,40 @@ it("parses quoted and block YAML without changing the Markdown body", () => {
       parseSkillFrontmatter("---\ndescription: " + style + "\n  Two\n  lines\n---\nbody"),
     ).toMatchObject({ description: "Two lines", descBytes: 9, invoke: "auto", body: "body" });
   }
+  expect(
+    parseSkillFrontmatter(
+      "---\nname: stavbyvedouci-vlcice\ndescription: Run RD Vlčice oversight: track critical path\n---\n# Body",
+    ),
+  ).toMatchObject({
+    name: "stavbyvedouci-vlcice",
+    description: "Run RD Vlčice oversight: track critical path",
+    descBytes: 45,
+    invoke: "auto",
+  });
+  expect(
+    parseSkillFrontmatter(
+      '---\nname: kane-cli\ndescription: Manage tasks\nuser-invocable: no\ndisable-model-invocation: "true"\n---\n# Body',
+    ),
+  ).toMatchObject({
+    name: "kane-cli",
+    description: "Manage tasks",
+    invoke: "typed",
+    userInvocable: false,
+    descBytes: 12,
+  });
+  expect(
+    parseSkillFrontmatter(
+      "---\nname: helper\ndescription: Valid desc\ndisable-model-invocation:\n---\n# Body",
+    ),
+  ).toMatchObject({
+    name: "helper",
+    description: "Valid desc",
+    invoke: "auto",
+    descBytes: 10,
+  });
 });
 
-it("hydrates direct skill directories, ignoring missing roots and absent SKILL.md files", async () => {
-  const reads: string[] = [];
+it("verifies SKILL.md for every discovered folder so empty folders never hijack real skills and typed frontmatter always applies", async () => {
   const io: SkillWorkspaceIo = {
     async listEntries({ cwd, directoryPath }) {
       if (cwd !== agents.workspaceRoot || directoryPath !== "skills/core")
@@ -260,13 +389,11 @@ it("hydrates direct skill directories, ignoring missing roots and absent SKILL.m
           { kind: "directory", path: "skills/core/recall" },
           { kind: "directory", path: "skills/core/recall/nested" },
           { kind: "directory", path: "skills/core/lib" },
-          { kind: "directory", path: "skills/core/known" },
           { kind: "file", path: "skills/core/README.md" },
         ],
       };
     },
     async readFile({ cwd, relativePath, allowMissing }) {
-      reads.push(relativePath);
       const contents =
         "---\ndescription: Read history\ndisable-model-invocation: true\n---\n# Rules";
       return {
@@ -281,19 +408,48 @@ it("hydrates direct skill directories, ignoring missing roots and absent SKILL.m
       };
     },
   };
-  const skills = await discoverWorkspaceSkills(projects, io, { coveredNames: new Set(["known"]) });
-  expect(reads.sort()).toEqual(["skills/core/lib/SKILL.md", "skills/core/recall/SKILL.md"]);
+  const skills = await discoverWorkspaceSkills(projects, io);
   expect(skills).toMatchObject([
     {
       name: "recall",
       origin: "core",
       frontmatter: { description: "Read history", invoke: "typed" },
     },
-    { name: "known", origin: "core" },
   ]);
-  const { items } = buildSkillsCatalog({ projects, providers: [], discovered: skills });
+  const { items, summary } = buildSkillsCatalog({
+    projects,
+    providers: [
+      {
+        instanceId: codex,
+        enabled: true,
+        skills: [
+          {
+            name: "recall",
+            enabled: true,
+            path: core + "/recall/SKILL.md",
+            description: "Read history",
+          },
+          {
+            name: "lib",
+            enabled: true,
+            path: "/usr/share/skills/lib/SKILL.md",
+            description: "External",
+          },
+        ],
+      },
+    ],
+    discovered: skills,
+  });
   expect(items.find((item) => item.name === "recall")).toMatchObject({
     invoke: "typed",
     enabled: true,
   });
+  expect(items.find((item) => item.name === "lib")).toMatchObject({
+    origin: "external",
+    workspace: null,
+  });
+  expect(summary.totalAutoDescBytes).toBe(8);
+  expect(summary.byProvider).toEqual([
+    { providerId: codex, skillCount: 2, autoSkillCount: 1, typedSkillCount: 1, autoDescBytes: 8 },
+  ]);
 });

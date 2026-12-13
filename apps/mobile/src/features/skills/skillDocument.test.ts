@@ -22,9 +22,15 @@ const skill: SkillCatalogItem = {
   invoke: "auto",
 };
 const feature = "skills/tool/playbooks/feature.md";
+const deepRef = "skills/tool/references/example/README.md";
 const supportingFiles = [
   { name: "extra.MDX", relativePath: "skills/tool/extra.MDX", skillRelativePath: "extra.MDX" },
   { name: "feature.md", relativePath: feature, skillRelativePath: "playbooks/feature.md" },
+  {
+    name: "README.md",
+    relativePath: deepRef,
+    skillRelativePath: "references/example/README.md",
+  },
   {
     name: "tips.markdown",
     relativePath: "skills/tool/tips.markdown",
@@ -37,6 +43,15 @@ const io: SkillWorkspaceIo = {
     if (directoryPath === "skills/tool/playbooks") {
       return { truncated: false, entries: [{ kind: "file", path: feature }] };
     }
+    if (directoryPath === "skills/tool/references") {
+      return {
+        truncated: false,
+        entries: [{ kind: "directory", path: "skills/tool/references/example" }],
+      };
+    }
+    if (directoryPath === "skills/tool/references/example") {
+      return { truncated: false, entries: [{ kind: "file", path: deepRef }] };
+    }
     if (directoryPath !== workspace.relativeDir) throw new Error("unreadable directory");
     return {
       truncated: false,
@@ -46,6 +61,7 @@ const io: SkillWorkspaceIo = {
         { kind: "file", path: "skills/tool/extra.MDX" },
         { kind: "file", path: "skills/tool/icon.png" },
         { kind: "directory", path: "skills/tool/playbooks" },
+        { kind: "directory", path: "skills/tool/references" },
         { kind: "directory", path: "skills/tool/private" },
       ],
     };
@@ -58,7 +74,7 @@ const io: SkillWorkspaceIo = {
   },
 };
 
-it("lists Markdown down one level and strips frontmatter only from the primary skill", async () => {
+it("lists nested Markdown recursively and strips frontmatter only from the primary skill", async () => {
   expect(await loadSkillDocument({ skill }, io)).toMatchObject({
     status: "ready",
     activeFilePath: workspace.skillMdPath,

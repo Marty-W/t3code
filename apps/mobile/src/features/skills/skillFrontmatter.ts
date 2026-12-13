@@ -6,15 +6,37 @@ import type { ParsedSkillFrontmatter } from "./skillTypes";
 export type { ParsedSkillFrontmatter } from "./skillTypes";
 
 const decodeHeader = Schema.decodeUnknownOption(
-  fromYaml(
-    Schema.Struct({
-      name: Schema.optional(Schema.String),
-      description: Schema.optional(Schema.String),
-      "disable-model-invocation": Schema.optional(Schema.Boolean),
-      "user-invocable": Schema.optional(Schema.Boolean),
-    }),
-  ),
+  fromYaml(Schema.Record(Schema.String, Schema.Unknown)),
 );
+
+function quoteColonPlainScalars(frontmatter: string): string {
+  return frontmatter.replace(
+    /^([\w-]+:[ \t]*)([^\r\n]*)/gm,
+    (line, prefix: string, value: string) => {
+      const comment = value.search(/[ \t]#/);
+      let scalarEnd = comment === -1 ? value.length : comment;
+      if (comment !== -1) {
+        while (scalarEnd > 0 && (value[scalarEnd - 1] === " " || value[scalarEnd - 1] === "\t")) {
+          scalarEnd -= 1;
+        }
+      }
+      const scalar = value.slice(0, scalarEnd);
+      if (!/:[ \t]/.test(scalar) || /^(?:["'[\]{}|>&*!#%@`]|[-?:](?:[ \t]|$))/.test(scalar)) {
+        return line;
+      }
+      return `${prefix}${JSON.stringify(scalar)}${value.slice(scalarEnd)}`;
+    },
+  );
+}
+
+function parseYamlBoolean(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  if (typeof value !== "string") return undefined;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "true" || normalized === "yes" || normalized === "on") return true;
+  if (normalized === "false" || normalized === "no" || normalized === "off") return false;
+  return undefined;
+}
 
 export function utf8ByteLength(value: string) {
   let bytes = 0;
@@ -27,13 +49,18 @@ export function utf8ByteLength(value: string) {
 
 export function parseSkillFrontmatter(markdown: string): ParsedSkillFrontmatter {
   const block = /^\uFEFF?---[ \t]*\r?\n((?:.*\r?\n)*?)---[ \t]*(?:\r?\n|$)/.exec(markdown);
-  const fields = block ? Option.getOrUndefined(decodeHeader(block[1])) : undefined;
-  const description = fields?.description?.trim().replace(/\s+/g, " ") ?? "";
+  const fields = block
+    ? Option.getOrUndefined(decodeHeader(quoteColonPlainScalars(block[1] ?? "")))
+    : undefined;
+  const rawName = fields?.name;
+  const rawDescription = fields?.description;
+  const description =
+    typeof rawDescription === "string" ? rawDescription.trim().replace(/\s+/g, " ") : "";
   return {
-    name: fields?.name?.trim() || null,
+    name: typeof rawName === "string" ? rawName.trim() || null : null,
     description,
-    invoke: fields?.["disable-model-invocation"] ? "typed" : "auto",
-    userInvocable: fields?.["user-invocable"] !== false,
+    invoke: parseYamlBoolean(fields?.["disable-model-invocation"]) === true ? "typed" : "auto",
+    userInvocable: parseYamlBoolean(fields?.["user-invocable"]) !== false,
     descBytes: utf8ByteLength(description),
     body: block ? markdown.slice(block[0].length) : markdown,
   };

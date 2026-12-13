@@ -9,6 +9,10 @@ import type {
   SkillWorkspaceLocation,
 } from "./skillTypes";
 
+const MAX_SUPPORTING_DEPTH = 4;
+const MAX_SUPPORTING_DIRS = 32;
+const IGNORED_SUPPORTING_DIRS = new Set([".git", "node_modules"]);
+
 export async function listSkillSupportingFiles(
   workspace: SkillWorkspaceLocation,
   io: SkillWorkspaceIo,
@@ -24,18 +28,44 @@ export async function listSkillSupportingFiles(
       return [];
     }
   }
-  const entries = await list(relativeDir);
-  const directories = entries.filter((entry) => entry.kind === "directory").slice(0, 12);
-  const nested = await Promise.all(directories.map((entry) => list(entry.path)));
   const prefix = relativeDir ? `${relativeDir}/` : "";
   const files: SkillSupportingFile[] = [];
-  for (const { path, kind } of [...entries, ...nested.flat()]) {
-    if (kind !== "file" || !path.startsWith(prefix) || !/\.(?:mdx?|markdown)$/i.test(path))
-      continue;
-    const skillRelativePath = path.slice(prefix.length);
-    if (skillRelativePath.toLowerCase() !== "skill.md") {
-      files.push({ name: fileBasename(path), relativePath: path, skillRelativePath });
+  const seenFiles = new Set<string>();
+  const seenDirs = new Set<string>([relativeDir]);
+  let visitedDirs = 0;
+  let frontier: string[] = [relativeDir];
+
+  for (let depth = 0; depth <= MAX_SUPPORTING_DEPTH && frontier.length > 0; depth++) {
+    const budget = MAX_SUPPORTING_DIRS - visitedDirs;
+    if (budget <= 0) break;
+    const batch = frontier.slice(0, budget);
+    visitedDirs += batch.length;
+    const listed = await Promise.all(batch.map((dir) => list(dir)));
+    const nextFrontier: string[] = [];
+    for (const entries of listed) {
+      for (const { path, kind } of entries) {
+        if (!path.startsWith(prefix)) continue;
+        if (kind === "directory") {
+          const name = fileBasename(path);
+          if (
+            depth < MAX_SUPPORTING_DEPTH &&
+            !IGNORED_SUPPORTING_DIRS.has(name) &&
+            !seenDirs.has(path)
+          ) {
+            seenDirs.add(path);
+            nextFrontier.push(path);
+          }
+          continue;
+        }
+        if (!/\.(?:mdx?|markdown)$/i.test(path) || seenFiles.has(path)) continue;
+        const skillRelativePath = path.slice(prefix.length);
+        if (skillRelativePath.toLowerCase() !== "skill.md") {
+          seenFiles.add(path);
+          files.push({ name: fileBasename(path), relativePath: path, skillRelativePath });
+        }
+      }
     }
+    frontier = nextFrontier;
   }
   return files.sort((a, b) => a.skillRelativePath.localeCompare(b.skillRelativePath));
 }
