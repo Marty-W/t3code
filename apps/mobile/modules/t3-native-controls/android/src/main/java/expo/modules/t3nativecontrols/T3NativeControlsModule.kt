@@ -1,5 +1,6 @@
 package expo.modules.t3nativecontrols
 
+import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -41,6 +42,30 @@ class T3NativeControlsModule : Module() {
       val context = appContext.reactContext ?: error("The app is not active.")
       DateFormat.is24HourFormat(context)
     }
+
+    Function("isProcessTextComponentAvailable") { packageName: String, className: String ->
+      val context = appContext.reactContext ?: return@Function false
+      runCatching {
+        val intent = Intent(Intent.ACTION_PROCESS_TEXT).apply {
+          type = "text/plain"
+          component = ComponentName(packageName, className)
+        }
+        context.packageManager.resolveActivity(intent, 0) != null
+      }.getOrDefault(false)
+    }
+
+    AsyncFunction("launchProcessText") { packageName: String, className: String, text: String ->
+      val activity = appContext.currentActivity
+      val context = activity ?: appContext.reactContext ?: error("The app is not active.")
+      val intent = Intent(Intent.ACTION_PROCESS_TEXT).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+        putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        component = ComponentName(packageName, className)
+        if (activity == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      context.startActivity(intent)
+    }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("consumeLaunchIntent", ::consumeLaunchIntent).runOnQueue(Queues.MAIN)
 

@@ -27,6 +27,7 @@ import type { SelectableMarkdownTextProps } from "./SelectableMarkdownText.types
 
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { Menu } from "../components/ui/Menu";
+import { getAvailableFoldSplitActions, launchAndroidProcessText } from "./androidProcessText";
 import { useEnrichedLinkVariants } from "./useEnrichedLinkVariants";
 import { useRetryingImageSource } from "./useRetryingImageSource";
 import * as Dialog from "../components/ui/Dialog";
@@ -258,6 +259,18 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     }),
     [gt],
   );
+  const foldSplitContextMenuItems = useMemo(
+    () =>
+      getAvailableFoldSplitActions().map((action) => ({
+        text:
+          action.id === "web-search"
+            ? gt({ context: "verb, search selected text in browser" })`Web Search`
+            : gt({ context: "verb, search selected text in split-screen browser" })`Web Split`,
+        icon: action.icon,
+        onPress: ({ text }: { text: string }) => launchAndroidProcessText(action, text),
+      })),
+    [gt],
+  );
   // The library's built-in selection menu items default to English labels.
   const selectionMenuConfig = useMemo<TextSelectionMenuConfig>(
     () => ({
@@ -468,7 +481,10 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           flavor="github"
           selectable
           contextMenuItems={
-            props.onCopyThought || props.onCiteText || props.onReadFromSelection
+            props.onCopyThought ||
+            props.onCiteText ||
+            props.onReadFromSelection ||
+            foldSplitContextMenuItems.length > 0
               ? [
                   ...(props.onCopyThought
                     ? [{ text: gt`Copy thought`, icon: "doc.on.doc", onPress: props.onCopyThought }]
@@ -498,6 +514,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
                         },
                       ]
                     : []),
+                  ...foldSplitContextMenuItems,
                 ]
               : undefined
           }
