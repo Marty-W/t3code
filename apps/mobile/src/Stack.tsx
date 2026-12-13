@@ -43,6 +43,7 @@ import { IssueAssigneesScreen } from "./features/issues/IssueAssigneesScreen";
 import { IssueEditScreen } from "./features/issues/IssueEditScreen";
 import { IssueLabelsScreen } from "./features/issues/IssueLabelsScreen";
 import { IssueFilterSearchScreen } from "./features/issues/IssueFilterSearchScreen";
+import { SkillRouteScreen } from "./features/skills/SkillRouteScreen";
 import { IssueRouteScreen } from "./features/issues/IssueRouteScreen";
 import {
   RenderErrorBoundary,
@@ -656,6 +657,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
     PullRequestEdit: createNativeStackScreen({
       screen: PullRequestEditScreen,
       options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    Skill: createNativeStackScreen({
+      screen: SkillRouteScreen,
+      linking: "skills/:environmentId/:skillId",
+      options: pageRoute({ duoMinimize: "never" }),
     }),
     Issue: createNativeStackScreen({
       screen: IssueRouteScreen,

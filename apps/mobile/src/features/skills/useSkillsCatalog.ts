@@ -7,7 +7,6 @@ import type {
   OrchestrationV2ShellSnapshot,
   ServerConfig,
 } from "@t3tools/contracts";
-import { fileBasename } from "@t3tools/shared/path";
 import { Atom } from "effect/reactivity";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -19,6 +18,7 @@ import {
   buildSkillsCatalog,
   discoverWorkspaceSkills,
 } from "./skillsCatalog";
+import { pickNewSkillProject } from "./skillAuthoring";
 import type { DiscoveredWorkspaceSkill, SkillWorktreeRoot } from "./skillTypes";
 import { createMobileSkillWorkspaceIo } from "./skillWorkspaceIo";
 
@@ -31,21 +31,6 @@ interface Discovery {
   readonly revision: number;
   readonly skills: readonly DiscoveredWorkspaceSkill[];
   readonly error: string | null;
-}
-
-function pickProviderRefreshCwd(
-  projects: readonly OrchestrationProjectShell[],
-  fallbackCwd: string,
-): string {
-  const agentsProject = projects.find(
-    (project) =>
-      !project.archivedAt &&
-      (project.title.toLowerCase() === "agents" ||
-        fileBasename(project.workspaceRoot).toLowerCase() === "agents"),
-  );
-  if (agentsProject) return agentsProject.workspaceRoot;
-  const active = projects.find((project) => !project.archivedAt);
-  return active?.workspaceRoot ?? fallbackCwd;
 }
 
 export function useSkillsCatalog(environmentId: EnvironmentId | null) {
@@ -95,7 +80,7 @@ export function useSkillsCatalog(environmentId: EnvironmentId | null) {
   const refreshProviderCatalogs = useEffectEvent(
     (id: EnvironmentId, fresh: boolean, signal: AbortSignal) => {
       if (!config) return Promise.resolve();
-      const cwd = pickProviderRefreshCwd(projects, config.cwd);
+      const cwd = pickNewSkillProject(projects)?.workspaceRoot ?? config.cwd;
       const targets = providers.filter(
         (provider) =>
           provider.enabled !== false &&
@@ -171,6 +156,8 @@ export function useSkillsCatalog(environmentId: EnvironmentId | null) {
 
   return {
     ...catalog,
+    projects,
+    providers,
     isLoading: environmentId !== null && current === null,
     isRefreshing: current !== null && current.revision !== revision,
     error: current?.error ?? null,

@@ -98,6 +98,13 @@ const WorkspaceSelections = Schema.Struct({
       key: Schema.optional(Schema.String),
     }),
   ),
+  skills: Schema.optional(
+    Schema.Struct({
+      environmentId: Schema.String,
+      skillId: Schema.String,
+      key: Schema.optional(Schema.String),
+    }),
+  ),
   issues: Schema.optional(
     Schema.Struct({
       environmentId: Schema.String,

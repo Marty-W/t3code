@@ -5,6 +5,7 @@ import {
   normalizeProjectPathForDispatch,
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
+import { isAgentsProject } from "./skillAuthoring";
 import { parseSkillFrontmatter, utf8ByteLength } from "./skillFrontmatter";
 import {
   skillOrigins,
@@ -48,13 +49,6 @@ const ROOT_KIND_PRIORITY: Record<SkillWorkspaceRoot["kind"], number> = {
 
 function activeProject(project: SkillCatalogProject) {
   return !project.archivedAt && !project.isScratch;
-}
-
-function isAgentsProject(project: SkillCatalogProject) {
-  return (
-    project.title.toLowerCase() === "agents" ||
-    fileBasename(project.workspaceRoot).toLowerCase() === "agents"
-  );
 }
 
 function isSkillSources(folder: { readonly name: string; readonly path: string }) {

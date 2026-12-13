@@ -10,8 +10,9 @@ import { FLOATING_TABS } from "./floating-workspace-tabs";
 import { View } from "react-native";
 import { ScreenContent } from "../../../components/ui/ScreenContent";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
-import { ListSearchToolbar } from "./ListSearchToolbar.android";
+import { AndroidSkillsList, ListSearchToolbar } from "./ListSearchToolbar.android";
 import { IssuesScreen } from "../../issues/IssuesScreen";
+import { selectedSkillKey } from "../../skills/skillParams";
 import { selectedIssueKey } from "../../issues/issueParams";
 import { selectedPullRequestKey } from "../../pull-requests/pullRequestSelection";
 import { AndroidHomeFabLayout } from "../../home/AndroidHomeFab";
@@ -36,6 +37,7 @@ export function AndroidWorkspaceSidebar() {
   const { fabSize } = useAndroidControlSizing();
   const { revealPrimarySidebar, startNewTask } = useAdaptiveWorkspaceLayout();
   const selectedPullRequest = useNavigationState(selectedPullRequestKey);
+  const selectedSkill = useNavigationState(selectedSkillKey);
   const selectedIssue = useNavigationState(selectedIssueKey);
   // Settings and the one-page tabs cover the sidebar.
   const coveredByPage =
@@ -56,6 +58,14 @@ export function AndroidWorkspaceSidebar() {
               <WorkspaceThreadSidebar />
             ) : tab === "usage" || tab === "workflows" ? (
               <View className="flex-1 bg-screen" />
+            ) : tab === "skills" ? (
+              <WorkspaceTabsContext value={context}>
+                <AndroidSkillsList
+                  sidebar
+                  selectedSkillKey={selectedSkill}
+                  onRequestVisibility={revealPrimarySidebar}
+                />
+              </WorkspaceTabsContext>
             ) : tab === "issues" ? (
               <WorkspaceTabsContext value={context}>
                 <IssuesScreen

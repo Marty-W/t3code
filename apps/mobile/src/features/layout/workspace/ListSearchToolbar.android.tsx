@@ -1,8 +1,12 @@
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useEffect } from "react";
-import { BackHandler, Keyboard } from "react-native";
-import { AppBar } from "../../../components/ui/AppBar";
+import { BackHandler, Keyboard, View } from "react-native";
+import { AppText as Text } from "../../../components/ui/AppText";
+import { ScreenContent } from "../../../components/ui/ScreenContent";
+import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
+import { SkillsScreen } from "../../skills/SkillsScreen";
+import { AppBar, type AppBarAction } from "../../../components/ui/AppBar";
 import { appBarMenuItemsFromActions } from "../../../components/ui/menuActionItems";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
@@ -13,14 +17,15 @@ import type { PullRequestFilterMenu } from "../../pull-requests/PullRequestListF
 import { openSettings } from "../../settings/settings-navigation";
 import { useOpenPullRequestReference } from "../../pull-requests/useOpenPullRequestReference";
 
-/** Pull request and issue search share the thread list's Android header. */
 export function ListSearchToolbar(props: {
-  readonly tab: SharedSlotTab;
+  readonly tab: SharedSlotTab | "skills";
+  readonly actions?: ReadonlyArray<AppBarAction>;
   readonly filters?: PullRequestFilterMenu | null;
   readonly onRequestVisibility?: () => void;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
+  const { scale } = useAndroidControlSizing();
   const { filters, tab: section } = props;
   const workspace = useWorkspaceTabControls()!;
   const { dispatch, getScrollOffset, recordScrollOffset, isTabActive } = workspace;
@@ -62,11 +67,25 @@ export function ListSearchToolbar(props: {
   return (
     <AppBar
       title="T3 Code"
+      actions={props.actions}
       titleContent={
         <WorkspaceConnectionTitle
           grow
           onPress={() => openSettings(navigation, "SettingsEnvironments")}
-          brand={<SharedSlotTitle tab={section} />}
+          brand={
+            section === "skills" ? (
+              <Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                className="font-t3-bold text-foreground"
+                style={{ fontSize: 20 * scale, letterSpacing: -0.4 * scale }}
+              >
+                {gt`Skills`}
+              </Text>
+            ) : (
+              <SharedSlotTitle tab={section} />
+            )
+          }
         />
       }
       search={{
@@ -76,7 +95,12 @@ export function ListSearchToolbar(props: {
           if (section === "pullRequests" && openPullRequestReference(tab.query))
             dispatch({ type: "query", tab: section, query: "" });
         },
-        placeholder: section === "issues" ? gt`Search issues` : gt`Search pull requests`,
+        placeholder:
+          section === "skills"
+            ? gt`Search skills`
+            : section === "issues"
+              ? gt`Search issues`
+              : gt`Search pull requests`,
         active: searching,
         onOpen: openSearch,
         onClose: closeSearch,
@@ -85,7 +109,12 @@ export function ListSearchToolbar(props: {
         filters
           ? [
               {
-                title: section === "issues" ? gt`Filter issues` : gt`Filter pull requests`,
+                title:
+                  section === "skills"
+                    ? gt`Filter skills`
+                    : section === "issues"
+                      ? gt`Filter issues`
+                      : gt`Filter pull requests`,
                 icon: filters.customized
                   ? "line.3.horizontal.decrease.circle.fill"
                   : "line.3.horizontal.decrease.circle",
@@ -94,6 +123,30 @@ export function ListSearchToolbar(props: {
             ]
           : undefined
       }
+    />
+  );
+}
+
+export function AndroidSkillsList(props: {
+  readonly sidebar?: boolean;
+  readonly selectedSkillKey?: string | null;
+  readonly onRequestVisibility?: () => void;
+}) {
+  return (
+    <SkillsScreen
+      sidebar={props.sidebar}
+      selectedSkillKey={props.selectedSkillKey}
+      renderFrame={(filters, list, actions) => (
+        <View className="flex-1 bg-header">
+          <ListSearchToolbar
+            tab="skills"
+            filters={filters}
+            actions={actions}
+            onRequestVisibility={props.onRequestVisibility}
+          />
+          <ScreenContent insetHorizontal={props.sidebar}>{list}</ScreenContent>
+        </View>
+      )}
     />
   );
 }

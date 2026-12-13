@@ -28,6 +28,7 @@ const options = {
     "ThreadFiles",
     "PullRequest",
     "PullRequestReviewers",
+    "Skill",
     "Settings",
     "SettingsAppearance",
     "GitOverview",
@@ -71,6 +72,16 @@ const page = (state: State) => ({
 });
 
 describe("selectWorkspaceDetail", () => {
+  it("selects skill links in place even across environments", () => {
+    const skill = { name: "Skill", params: { environmentId: "a", skillId: "recall" } } as const;
+    expect(workspaceDetailLinkAction({ routes: [skill] })).toEqual(selectWorkspaceDetail(skill));
+    const first = select(home(), skill);
+    const second = select(first, { ...skill, params: { ...skill.params, environmentId: "b" } });
+    expect(page(second)).toEqual({ names: ["Home", "Skill"], index: 1 });
+    expect(second.routes[1]?.key).toBe(first.routes[1]?.key);
+    expect(second.routes[1]?.params).toEqual({ environmentId: "b", skillId: "recall" });
+  });
+
   it("swaps the open thread in place instead of pushing another", () => {
     const first = select(home(), threadA);
     const second = select(first, threadB);

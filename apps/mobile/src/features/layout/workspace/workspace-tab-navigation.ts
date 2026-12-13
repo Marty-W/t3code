@@ -13,6 +13,7 @@ type RouteLike = {
 };
 type ThreadSelection = NonNullable<WorkspaceSelections["threads"]>;
 type PullRequestSelection = NonNullable<WorkspaceSelections["pullRequests"]>;
+type SkillSelection = NonNullable<WorkspaceSelections["skills"]>;
 type IssueSelection = NonNullable<WorkspaceSelections["issues"]>;
 
 /** Opened when Settings has columns and none of its pages has been opened yet. */
@@ -83,10 +84,10 @@ export function threadHasPageOpened(routes: readonly RouteLike[], thread: Thread
   return index >= 0 && (index < routes.length - 1 || params?.inspector !== undefined);
 }
 
-/** Whether a remembered chat, pull request or issue can still be opened. */
 export interface WorkspaceSelectionCheck {
   readonly thread: (selection: ThreadSelection) => boolean;
   readonly pullRequest: (selection: PullRequestSelection) => boolean;
+  readonly skill: (selection: SkillSelection) => boolean;
   readonly issue: (selection: IssueSelection) => boolean;
 }
 
@@ -154,7 +155,7 @@ function sameIssue(left: IssueSelection | undefined, right: Omit<IssueSelection,
 }
 
 /**
- * The page each tab shows in a root route chain: the newest chat, pull request and issue, and
+ * The page each tab shows in a root route chain: the newest chat, pull request, issue, skill and
  * the Settings page directly above the Settings route. Returns `previous` when nothing changed.
  */
 export function workspaceSelectionsIn(
@@ -196,6 +197,18 @@ export function workspaceSelectionsIn(
   if (issue && (!sameIssue(next.issues, issue) || next.issues?.key !== issueRoute?.key)) {
     next = { ...next, issues: { ...issue, key: issueRoute?.key } };
   }
+  const skill = routes.findLast((route) => route.name === "Skill");
+  const skillEnvironmentId = stringParam(skill?.params, "environmentId");
+  const skillId = stringParam(skill?.params, "skillId");
+  if (
+    skillEnvironmentId &&
+    skillId &&
+    (next.skills?.environmentId !== skillEnvironmentId ||
+      next.skills.skillId !== skillId ||
+      next.skills.key !== skill?.key)
+  ) {
+    next = { ...next, skills: { environmentId: skillEnvironmentId, skillId, key: skill?.key } };
+  }
   const list = routes.findIndex((route) => route.name === "Settings");
   const page = list < 0 ? undefined : routes[list + 1];
   if (
@@ -233,7 +246,7 @@ function keyedPage<Route extends RouteLike>(route: Route): Route & { readonly ke
 
 function detailRoute(
   state: { readonly routes: readonly RouteLike[] },
-  tab: "threads" | "pullRequests" | "issues",
+  tab: "threads" | "pullRequests" | "issues" | "skills",
   selections: WorkspaceSelections,
   check: WorkspaceSelectionCheck,
   seedPullRequest?: (identity: Omit<PullRequestSelection, "key">) => object,
@@ -257,6 +270,18 @@ function detailRoute(
         name: "Thread",
         params: { environmentId: thread.environmentId, threadId: thread.threadId },
       }
+    );
+  }
+  if (tab === "skills") {
+    const skill = selections.skills;
+    if (!skill || !check.skill(skill)) return undefined;
+    return (
+      state.routes.find(
+        (route) =>
+          route.name === "Skill" &&
+          stringParam(route.params, "environmentId") === skill.environmentId &&
+          stringParam(route.params, "skillId") === skill.skillId,
+      ) ?? { key: skill.key, name: "Skill", params: identityOf(skill) }
     );
   }
   if (tab === "issues") {
@@ -331,7 +356,8 @@ export function workspaceTabNavigationState<
     selections.threadsDraft === undefined &&
     selections.threads?.key !== undefined;
   const detail =
-    (options.columns && (tab === "threads" || tab === "pullRequests")) || returnsToChat
+    (options.columns && (tab === "threads" || tab === "pullRequests" || tab === "skills")) ||
+    returnsToChat
       ? detailRoute(state, tab, selections, options.check, options.seedPullRequest)
       : undefined;
   const routes = [keyed(home), ...(detail ? [keyedPage(detail)] : []), ...overlays];

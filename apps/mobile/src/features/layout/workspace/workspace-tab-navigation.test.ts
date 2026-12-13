@@ -17,7 +17,12 @@ const pullRequest = {
   params: { environmentId: "env", projectId: "project", repository: "o/r", number: 7 },
 };
 const settings = { key: "settings", name: "Settings" };
-const available = { thread: () => true, pullRequest: () => true, issue: () => true };
+const available = {
+  skill: () => true,
+  thread: () => true,
+  pullRequest: () => true,
+  issue: () => true,
+};
 const names = (state: { routes: readonly { name: string }[] }) =>
   state.routes.map((route) => route.name);
 
@@ -72,6 +77,33 @@ describe("opening a workspace tab", () => {
         workspaceTabPage(state, tab, selections, columns)?.key,
       );
     }
+  });
+
+  it("reopens just the skill identity beside the list unless its environment was removed", () => {
+    const identity = { environmentId: "env", skillId: "core:recall" };
+    const skill = {
+      name: "Skill",
+      key: "skill",
+      params: { ...identity, initialFile: "notes.md", initialSummary: { name: "recall" } },
+    };
+    const saved = workspaceSelectionsIn([home, skill], {});
+    expect(saved.skills).toEqual({ ...identity, key: "skill" });
+    expect(workspaceSelectionsIn([home, skill], saved)).toBe(saved);
+    expect(workspaceTabPage({ routes: [home] }, "skills", saved, columns)).toEqual({
+      name: "Skill",
+      key: "skill",
+      params: identity,
+    });
+    expect(workspaceTabPage({ routes: [home, skill] }, "skills", saved, columns)).toEqual(skill);
+    expect(
+      workspaceTabPage({ routes: [home] }, "skills", saved, { ...columns, columns: false }),
+    ).toBeUndefined();
+    expect(
+      workspaceTabPage({ routes: [home] }, "skills", saved, {
+        ...columns,
+        check: { ...available, skill: () => false },
+      }),
+    ).toBeUndefined();
   });
 
   it("reopens a tab's page under the key it had, so its kept screen is reused", () => {
@@ -140,7 +172,7 @@ describe("opening a workspace tab", () => {
   });
 
   it("falls back to the list for a chat that no longer exists, or an unknown Settings page", () => {
-    const missing = { thread: () => false, pullRequest: () => true, issue: () => true };
+    const missing = { ...available, thread: () => false };
     expect(
       names(
         workspaceTabNavigationState(
