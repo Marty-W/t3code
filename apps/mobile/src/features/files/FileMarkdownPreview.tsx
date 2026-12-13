@@ -6,7 +6,7 @@ import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { Platform, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LegendList } from "@legendapp/list/react-native";
 import {
@@ -452,7 +452,7 @@ function LargeMarkdownSourceFallback(props: {
     readonly startLine: number;
     readonly endLine: number;
   } | null>(null);
-  const annotationsEnabled = Platform.OS === "android" && props.threadId !== null;
+  const annotationsEnabled = props.threadId !== null;
   const selectedRowIds =
     annotationsEnabled && selectedRange
       ? Array.from({ length: selectedRange.endLine - selectedRange.startLine + 1 }, (_, index) =>
@@ -463,7 +463,7 @@ function LargeMarkdownSourceFallback(props: {
     readonly rowId: string;
     readonly gesture: "tap" | "longPress";
   }) => {
-    const match = /^source:(\d+)$/.exec(input.rowId);
+    const match = /^source-line:(\d+)$/.exec(input.rowId);
     if (!match) return;
     const line = Number(match[1]) + 1;
     if (input.gesture === "longPress" && selectedRange !== null) {

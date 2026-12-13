@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
+import { LARGE_MARKDOWN_CHUNK_MAX_CHARS } from "@t3tools/shared/markdownChunks";
+import { nativeSourceRowId } from "./nativeSourceFileAdapter";
 import type { SelectableMarkdownTextProps } from "../../native/SelectableMarkdownText.types";
 import {
   clearReviewCommentTarget,
@@ -16,6 +18,17 @@ const harness = vi.hoisted(() => ({
   dispatch: vi.fn(),
   alert: vi.fn(),
   markdownCalls: [] as Array<SelectableMarkdownTextProps>,
+  sourceSurfaceProps: null as {
+    readonly selectedRowIds?: ReadonlyArray<string>;
+    readonly onPressLine?: (input: {
+      readonly rowId: string;
+      readonly gesture: "tap" | "longPress";
+    }) => void;
+  } | null,
+  selectionBarAction: null as {
+    readonly title: string;
+    readonly onOpenComment: (() => void) | null;
+  } | null,
   sheetProps: null as { readonly title: string; readonly onClose: () => void } | null,
   actionRows: [] as Array<{
     readonly label: string;
@@ -42,7 +55,12 @@ vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 16, left: 0 }),
 }));
 vi.mock("../review/ReviewSelectionActionBar", () => ({
-  ReviewSelectionActionBar: () => null,
+  ReviewSelectionActionBar: (props: {
+    readonly action: { readonly title: string; readonly onOpenComment: (() => void) | null } | null;
+  }) => {
+    harness.selectionBarAction = props.action;
+    return null;
+  },
 }));
 vi.mock("@legendapp/list/react-native", () => ({
   LegendList: (props: {
@@ -141,7 +159,16 @@ vi.mock("../../native/SelectableMarkdownText", () => ({
   },
 }));
 vi.mock("./SourceFileSurface", () => ({
-  SourceFileSurface: () => <div data-testid="source-file-surface" />,
+  SourceFileSurface: (props: {
+    readonly selectedRowIds?: ReadonlyArray<string>;
+    readonly onPressLine?: (input: {
+      readonly rowId: string;
+      readonly gesture: "tap" | "longPress";
+    }) => void;
+  }) => {
+    harness.sourceSurfaceProps = props;
+    return <div data-testid="source-file-surface" />;
+  },
 }));
 vi.mock("../threads/ThreadMarkdownImage", () => ({
   ThreadMarkdownImage: () => null,
@@ -336,5 +363,41 @@ describe("FileMarkdownPreview", () => {
     );
     expect(harness.navigate).not.toHaveBeenCalled();
     expect(getReviewCommentSelection().target).toBeNull();
+  });
+
+  it("selects lines in oversized Markdown fallback when native source rows emit source-line ids", () => {
+    using _preview = renderPreview({
+      cwd: "/repo",
+      environmentId: ENVIRONMENT_ID,
+      markdown:
+        "```\nline one\nline two\nline three\n" +
+        "x".repeat(LARGE_MARKDOWN_CHUNK_MAX_CHARS + 1) +
+        "\n```",
+      relativePath: "docs/huge.md",
+      threadId: THREAD_ID,
+    });
+
+    act(() => {
+      harness.sourceSurfaceProps?.onPressLine?.({
+        rowId: nativeSourceRowId(2),
+        gesture: "tap",
+      });
+    });
+
+    expect(harness.sourceSurfaceProps?.selectedRowIds).toEqual(["source-line:2"]);
+    expect(harness.selectionBarAction?.title).toBe("Line 3");
+    act(() => {
+      harness.selectionBarAction?.onOpenComment?.();
+    });
+    expect(getReviewCommentSelection().target).toMatchObject({
+      source: "file",
+      filePath: "docs/huge.md",
+      startIndex: 2,
+      endIndex: 2,
+    });
+    expect(harness.navigate).toHaveBeenCalledWith("ThreadReviewComment", {
+      environmentId: ENVIRONMENT_ID,
+      threadId: THREAD_ID,
+    });
   });
 });
