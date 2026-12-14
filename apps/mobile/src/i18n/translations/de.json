@@ -11944,6 +11944,7 @@
   "12019a2608ba018f": "Detailbereich skalieren",
   "94085cbbb38a0351": "Bereich verbreitern",
   "d80ba0b64baf79e6": "Bereich verschmälern",
+  "b35f3e01cce70c76": "Zurücksetzen",
   "8451b629b604f32b": [["width"], " Punkte breit"],
   "f5e7433b460e2114": "Projekt nicht hinzugefügt",
   "3b89afbe41e33667": "Ordnerpfad",
@@ -12683,7 +12684,6 @@
   "72cc57c144e80e6a": ["Saved rosters (", ["count"], ")"],
   "5be9f0d9936f315b": "Single-model roles",
   "ca1a0fdd2d7e5f4e": "Multi-model panels",
-  "b35f3e01cce70c76": "Zurücksetzen",
   "eeee4571457f6109": [
     [
       "count",
@@ -13335,6 +13335,8 @@
     " hat kein verfügbares Modell. Installiere dort einen Anbieter oder melde dich an, um eines zu wählen."
   ],
   "3a3930717d8d73b4": "Dein Entwurf ist auf diesem Gerät gespeichert. Verbinde dich mit einer Umgebung, um ihr erstes Modell zu wählen.",
+  "c99c18f5a812b8ef": "Ohne Projekt",
+  "1c1001115dd8a76d": "Weitere Projekte",
   "8110118e77641eb1": "Füge eine Umgebung hinzu, bevor du eine Aufgabe erstellst.",
   "bcac0eb9a240997a": "Projekte werden aus der gespeicherten Umgebung geladen.",
   "ead55509946ea5e7": "Wähle ein Projekt für das, was du geteilt hast",

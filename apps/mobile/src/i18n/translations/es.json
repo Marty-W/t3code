@@ -11915,6 +11915,7 @@
   "12019a2608ba018f": "Cambiar el tamaño del panel de detalles",
   "94085cbbb38a0351": "Ensanchar panel",
   "d80ba0b64baf79e6": "Estrechar panel",
+  "b35f3e01cce70c76": "Restablecer",
   "8451b629b604f32b": [["width"], " puntos de ancho"],
   "f5e7433b460e2114": "No se añadió el proyecto",
   "3b89afbe41e33667": "Ruta de la carpeta",
@@ -12663,7 +12664,6 @@
   "72cc57c144e80e6a": ["Saved rosters (", ["count"], ")"],
   "5be9f0d9936f315b": "Single-model roles",
   "ca1a0fdd2d7e5f4e": "Multi-model panels",
-  "b35f3e01cce70c76": "Restablecer",
   "eeee4571457f6109": [
     [
       "count",
@@ -13313,6 +13313,8 @@
     " no tiene ningún modelo disponible. Instala un proveedor o inicia sesión en uno allí para elegir uno."
   ],
   "3a3930717d8d73b4": "Tu borrador está guardado en este dispositivo. Conéctate a un entorno para elegir su primer modelo.",
+  "c99c18f5a812b8ef": "Sin proyecto",
+  "1c1001115dd8a76d": "Más proyectos",
   "8110118e77641eb1": "Añade un entorno antes de crear una tarea.",
   "bcac0eb9a240997a": "Cargando proyectos del entorno guardado.",
   "ead55509946ea5e7": "Elige un proyecto para lo que compartiste",

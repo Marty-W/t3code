@@ -496,6 +496,12 @@ export function rootPathnameFromState(state: NavigationState): string {
   return path.startsWith("/") ? path : `/${path}`;
 }
 
+function useRootSplitView() {
+  const { width, height } = useWindowDimensions();
+  const nativeMetrics = useNativeLayoutMetrics();
+  return deriveLayout({ width, height, nativeMetrics }).usesSplitView;
+}
+
 function RootStackLayout(props: {
   readonly children: React.ReactNode;
   readonly state: NavigationState;
@@ -510,6 +516,11 @@ function RootStackLayout(props: {
   // The flow follows the draft route even while a pushed Thread covers it, so
   // its state lives exactly as long as the route.
   const draftRoute = props.state.routes.findLast(isDraftThreadRoute);
+  const usesSplitView = useRootSplitView();
+  const homeFlowKey =
+    Platform.OS === "android" && usesSplitView && workspaceLocation.routeName === "Home"
+      ? workspaceLocation.routeKey
+      : undefined;
   const draftRouteOnTop =
     draftRoute !== undefined &&
     props.state.routes.findLast((route) => route.name === "Thread") === draftRoute;
@@ -522,8 +533,8 @@ function RootStackLayout(props: {
 
   return (
     <NewTaskFlowProvider
-      active={draftRouteOnTop}
-      flowKey={draftRoute === undefined ? undefined : newTaskFlowKey(draftRoute)}
+      active={draftRouteOnTop || homeFlowKey !== undefined}
+      flowKey={draftRoute === undefined ? homeFlowKey : newTaskFlowKey(draftRoute)}
       routeDraftId={routeDraftId}
     >
       <HardwareKeyboardCommandProvider pathname={pathname}>
@@ -982,9 +993,7 @@ registerPresentedRoutes(
 );
 
 export const RootStack = RootStackConfig.with(function AdaptiveRootStack({ Navigator }) {
-  const { width, height } = useWindowDimensions();
-  const nativeMetrics = useNativeLayoutMetrics();
-  const usesSplitView = deriveLayout({ width, height, nativeMetrics }).usesSplitView;
+  const usesSplitView = useRootSplitView();
   const resolve = useMessages();
 
   /* oxlint-disable react/no-unstable-nested-components -- React Navigation invokes screenLayout as a render callback. */

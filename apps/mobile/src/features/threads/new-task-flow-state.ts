@@ -160,6 +160,8 @@ interface NavigationRoutes {
 export function liveNewTaskFlowKeys(state: NavigationRoutes): ReadonlySet<string> {
   return new Set(
     state.routes.flatMap((route) => {
+      // Android split Home owns the embedded draft, including while its pickers cover it.
+      if (route.name === "Home") return [route.key];
       const flowKey = isDraftThreadRoute(route) ? newTaskFlowKey(route) : undefined;
       return flowKey === undefined ? [] : [flowKey];
     }),

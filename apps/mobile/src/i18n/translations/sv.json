@@ -11808,6 +11808,7 @@
   "12019a2608ba018f": "Ändra storlek på detaljpanelen",
   "94085cbbb38a0351": "Gör panelen bredare",
   "d80ba0b64baf79e6": "Gör panelen smalare",
+  "b35f3e01cce70c76": "Återställ",
   "8451b629b604f32b": [["width"], " punkter bred"],
   "f5e7433b460e2114": "Projektet lades inte till",
   "3b89afbe41e33667": "Sökväg till mappen",
@@ -12537,7 +12538,6 @@
   "72cc57c144e80e6a": ["Saved rosters (", ["count"], ")"],
   "5be9f0d9936f315b": "Single-model roles",
   "ca1a0fdd2d7e5f4e": "Multi-model panels",
-  "b35f3e01cce70c76": "Återställ",
   "eeee4571457f6109": [
     [
       "count",
@@ -13184,6 +13184,8 @@
     " har ingen tillgänglig modell. Installera eller logga in hos en leverantör där för att välja en."
   ],
   "3a3930717d8d73b4": "Ditt utkast är sparat på den här enheten. Anslut till en miljö för att välja dess första modell.",
+  "c99c18f5a812b8ef": "Utan projekt",
+  "1c1001115dd8a76d": "Fler projekt",
   "8110118e77641eb1": "Lägg till en miljö innan du skapar en uppgift.",
   "bcac0eb9a240997a": "Läser in projekt från den sparade miljön.",
   "ead55509946ea5e7": "Välj ett projekt för det du delade",

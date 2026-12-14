@@ -149,6 +149,7 @@ export function branchBadgeLabel(
 }
 
 type NewTaskFlowContextValue = {
+  readonly flowKey: string;
   readonly activeNewTask: { readonly pendingKey: string | null } | null;
   readonly projectScopes: ReadonlyArray<HomeProjectScope>;
   readonly selectedEnvironmentId: EnvironmentId | null;
@@ -983,6 +984,7 @@ export function NewTaskFlowProvider(
   }, [awaitsRepositoryChoice]);
 
   const value = {
+    flowKey,
     activeNewTask,
     projectScopes,
     selectedEnvironmentId,

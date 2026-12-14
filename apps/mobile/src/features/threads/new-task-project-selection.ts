@@ -175,6 +175,8 @@ export function resolveDraftProjectSelection(
     readonly incomingShareId: string | undefined;
     /** The draft's first project picker closed and the draft is showing again. */
     readonly pickerClosed: boolean;
+    /** Absent for the modal picker, null when only the Scratch action is available. */
+    readonly inlineProject?: EnvironmentProject | null | undefined;
     readonly useLastProject?: boolean | undefined;
     readonly lastProject?: ProjectRef | undefined;
   },
@@ -192,7 +194,7 @@ export function resolveDraftProjectSelection(
     return { kind: "dismiss" };
   }
 
-  if (draft.incomingShareId === undefined) {
+  if (draft.incomingShareId === undefined && draft.inlineProject === undefined) {
     return { kind: "pick" };
   }
   const last =
@@ -206,6 +208,11 @@ export function resolveDraftProjectSelection(
         );
   if (last) {
     return { kind: "select", project: last };
+  }
+  if (draft.inlineProject !== undefined) {
+    return draft.inlineProject
+      ? { kind: "select", project: draft.inlineProject }
+      : { kind: "preserve" };
   }
   const onlyScope = projectScopes.length === 1 ? projectScopes[0] : null;
   return onlyScope ? { kind: "select", project: onlyScope.representative } : { kind: "pick" };

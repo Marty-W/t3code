@@ -4,6 +4,11 @@ import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
+import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
+import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { NewTaskProjectGrid } from "./NewTaskProjectGrid";
+import { buildProjectLaunchpadItems } from "./new-task-project-launchpad";
+import { useNewTaskProjectOptions, useProjectSelection } from "./useNewTaskProjectOptions";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { submittedThreadParams } from "./thread-route-state";
 import { ThreadScreenBinding, ThreadScreenFallback } from "./ThreadScreenHost";
@@ -100,7 +105,11 @@ import {
   useIncomingShare,
 } from "../sharing/IncomingShareProvider";
 import { idleShareFlagAtom, idleShareImportPhaseAtom } from "./incomingShareImport";
-import { newTaskFlowKey } from "./new-task-flow-state";
+import {
+  INITIAL_NEW_TASK_FLOW_STATE,
+  newTaskFlowKey,
+  updateNewTaskFlowState,
+} from "./new-task-flow-state";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -159,6 +168,7 @@ function NewTaskWorkspaceIcon(props: {
 }
 
 export function NewTaskDraftScreen(props: {
+  readonly embeddedEmptyDetail?: boolean;
   readonly initialProjectRef?: {
     readonly environmentId?: string;
     readonly projectId?: string;
@@ -171,9 +181,19 @@ export function NewTaskDraftScreen(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [creationMetadata] = useState(makeTurnCommandMetadata);
+  const [creationMetadata, setCreationMetadata] = useState(makeTurnCommandMetadata);
   const projects = useProjects();
   const flow = useNewTaskFlow();
+  const { layout } = useAdaptiveWorkspaceLayout();
+  const selectDetail = useSelectWorkspaceDetail();
+  const { listScopes, connectedEnvironmentIds, connectedEnvironments, scratchOption } =
+    useNewTaskProjectOptions();
+  const scratchEnvironment = scratchOption?.ready ? scratchOption.environmentId : null;
+  const {
+    chooseProject: selectProject,
+    startScratch,
+    cancelPendingScratch,
+  } = useProjectSelection(flow.setProject, scratchEnvironment);
   const navigation = useNavigation();
   const isFocused = useIsFocused();
   const goBack = useWorkspaceBackNavigation();
@@ -181,6 +201,31 @@ export function NewTaskDraftScreen(props: {
   const flowKey = newTaskFlowKey(currentRoute);
   const { getShare, isLoading: isIncomingShareInboxLoading } = useIncomingShare();
   const { projectScopes, selectedProject, selectedProjectKey, setProject } = flow;
+  const environmentLabels = new Map(
+    connectedEnvironments.map((environment) => [
+      environment.environmentId,
+      environment.environmentLabel,
+    ]),
+  );
+  const items = layout.usesSplitView
+    ? buildProjectLaunchpadItems({
+        scopes: listScopes,
+        selectedProjectKey,
+        selectedEnvironmentId: flow.selectedEnvironmentId,
+        connectedEnvironmentIds,
+        environmentLabels,
+        scratch: scratchEnvironment
+          ? {
+              selected: flow.isScratchDraft && selectedProjectKey !== null,
+              subtitle:
+                environmentLabels.get(scratchEnvironment) ?? gt`Start a task without a project`,
+            }
+          : null,
+      })
+    : [];
+  const firstItem = items[0];
+  const firstProject = firstItem?.kind === "project" ? firstItem.project : null;
+  const showGrid = items.length > 0;
   // selectedProject falls back to the environment's first project; remember only a chosen one.
   useRememberThreadProject(
     selectedProject &&
@@ -510,6 +555,10 @@ export function NewTaskDraftScreen(props: {
       pickableProjectGroups(projectScopes),
       {
         incomingShareId: props.incomingShareId,
+        inlineProject:
+          showGrid && selectedProjectKey === null
+            ? (firstProject ?? (flow.isScratchDraft ? selectedProject : null))
+            : undefined,
         pickerClosed: initialPickerRef.current === "open" && isFocused,
         useLastProject: saved?.useLastProjectForNewThreads,
         lastProject: saved?.lastThreadProject,
@@ -533,13 +582,19 @@ export function NewTaskDraftScreen(props: {
       return;
     }
     initialPickerRef.current = "open";
-    navigation.dispatch(CommonActions.navigate("NewTaskProject"));
+    navigation.dispatch(
+      CommonActions.navigate("NewTaskProject", { embeddedEmptyDetail: props.embeddedEmptyDetail }),
+    );
   }, [
     goBack,
+    showGrid,
+    firstProject,
+    flow.isScratchDraft,
     isFocused,
     projectScopes,
     projects,
     flow.draftKey,
+    props.embeddedEmptyDetail,
     props.initialProjectRef,
     props.incomingShareId,
     props.draftId,
@@ -706,6 +761,7 @@ export function NewTaskDraftScreen(props: {
       return null;
     }
     // Persist locally before clearing or leaving the draft; server setup runs on the thread.
+    cancelPendingScratch();
     flow.setSubmitting(true);
     const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
     flow.setSubmitting(false);
@@ -718,11 +774,14 @@ export function NewTaskDraftScreen(props: {
       return null;
     }
     promptInputRef.current?.blur();
-    navigation.dispatch(
-      CommonActions.setParams(
-        submittedThreadParams(String(message.environmentId), String(message.threadId)),
-      ),
-    );
+    const params = submittedThreadParams(String(message.environmentId), String(message.threadId));
+    if (props.embeddedEmptyDetail) {
+      selectDetail({ name: "Thread", params });
+      updateNewTaskFlowState(currentRoute.key, INITIAL_NEW_TASK_FLOW_STATE);
+      setCreationMetadata(makeTurnCommandMetadata());
+    } else {
+      navigation.dispatch(CommonActions.setParams(params));
+    }
     // The composer has moved to the submitted thread; a pick still converting
     // would otherwise resurrect this draft.
     abortComposerDraftOperations(draftKey);
@@ -737,10 +796,6 @@ export function NewTaskDraftScreen(props: {
     scheduleUnusedComposerAttachmentCleanup(draftSnapshot.attachments);
     return message.messageId;
   }
-
-  // Keep the current surface until the local draft selection is ready. Publishing
-  // an empty loading surface here flashes between two already-cached threads.
-  if (!selectedProject) return null;
 
   const setupBlockReason =
     isIncomingShareReady && !isImportingShare
@@ -759,7 +814,10 @@ export function NewTaskDraftScreen(props: {
     }
     promptInputRef.current?.blur();
     void KeyboardController.dismiss({ animated: true });
-    navigation.navigate("NewTaskProject", { incomingShareId: props.incomingShareId });
+    navigation.navigate("NewTaskProject", {
+      incomingShareId: props.incomingShareId,
+      embeddedEmptyDetail: props.embeddedEmptyDetail,
+    });
   };
   const openContextPicker = (
     routeName: "NewTaskBranch" | "NewTaskEnvironment" | "NewTaskRepositories",
@@ -771,6 +829,26 @@ export function NewTaskDraftScreen(props: {
     void KeyboardController.dismiss({ animated: true });
     navigation.navigate(routeName);
   };
+
+  const grid = showGrid ? (
+    <NewTaskProjectGrid
+      items={items}
+      disabled={isComposerInteractionLocked}
+      onSelectProject={selectProject}
+      onScratch={() => void startScratch()}
+      onMore={chooseProject}
+    />
+  ) : null;
+  const fallbackHeader = (
+    <AppBar title={gt`New thread`} onBack={props.embeddedEmptyDetail ? undefined : goBack} />
+  );
+  if (!selectedProject || (showGrid && !firstProject && !flow.draftKey)) {
+    return showGrid && !firstProject && !props.draftId ? (
+      <ThreadScreenFallback header={fallbackHeader}>
+        <View className="flex-1 items-center justify-center">{grid}</View>
+      </ThreadScreenFallback>
+    ) : null;
+  }
 
   const environmentControl = (
     <DraftEnvironmentControl
@@ -794,7 +872,13 @@ export function NewTaskDraftScreen(props: {
   const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
   const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
-  const hero = flow.isScratchDraft ? (
+  const hero = grid ? (
+    <View className="w-full items-center gap-3">
+      {grid}
+      {environmentControl}
+      {shareUnavailableNotice}
+    </View>
+  ) : flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
       <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
         <T>What should we work on?</T>
@@ -850,7 +934,7 @@ export function NewTaskDraftScreen(props: {
   );
   // The nested hero scroll view does not receive UIKit's automatic navigation inset in split columns.
   const heroViewport = (headerInset: number, bottomInset: number, viewportHeight: number) =>
-    viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? null : (
+    !showGrid && viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? null : (
       <NativeScrollEdgeEffectsContext
         value={{ top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" }}
       >
@@ -870,7 +954,7 @@ export function NewTaskDraftScreen(props: {
             className="flex-1"
             contentInsetAdjustmentBehavior="never"
             contentContainerClassName="grow items-center"
-            contentContainerStyle={{ paddingVertical: 24 }}
+            contentContainerStyle={{ paddingVertical: showGrid ? 8 : 24 }}
             keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -879,7 +963,7 @@ export function NewTaskDraftScreen(props: {
           >
             <View style={{ flexGrow: 1 }} />
             {hero}
-            <View style={{ flexGrow: 2 }} />
+            {!showGrid ? <View style={{ flexGrow: 2 }} /> : null}
           </ScrollView>
         </View>
       </NativeScrollEdgeEffectsContext>
@@ -1027,16 +1111,24 @@ export function NewTaskDraftScreen(props: {
           />
         </View>
       ) : null}
-      {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
+      {!showGrid && viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
       {flow.canChooseWorkspace ? workspaceControls : null}
     </View>
   );
 
   if (!flow.selectedModel) {
     return (
-      <ThreadScreenFallback header={<AppBar title={gt`New thread`} onBack={goBack} />}>
+      <ThreadScreenFallback header={fallbackHeader}>
         <KeyboardStickyView pointerEvents="box-none" style={{ flex: 1 }}>
           <View pointerEvents="box-none" className="flex-1 justify-end gap-3 p-4">
+            {grid ? (
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                contentContainerClassName="grow items-center justify-end"
+              >
+                {grid}
+              </ScrollView>
+            ) : null}
             {environmentControl}
             <Text className="text-foreground-muted">
               {environmentConnected && selectedEnvironmentServerConfig ? (

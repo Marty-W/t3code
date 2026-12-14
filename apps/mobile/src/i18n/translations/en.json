@@ -11704,6 +11704,7 @@
   "12019a2608ba018f": "Resize detail pane",
   "94085cbbb38a0351": "Make pane wider",
   "d80ba0b64baf79e6": "Make pane narrower",
+  "b35f3e01cce70c76": "Reset",
   "8451b629b604f32b": [["width"], " points wide"],
   "f5e7433b460e2114": "Project not added",
   "3b89afbe41e33667": "Folder path",
@@ -12455,7 +12456,6 @@
   "72cc57c144e80e6a": ["Saved rosters (", ["count"], ")"],
   "5be9f0d9936f315b": "Single-model roles",
   "ca1a0fdd2d7e5f4e": "Multi-model panels",
-  "b35f3e01cce70c76": "Reset",
   "eeee4571457f6109": [
     [
       "count",
@@ -13089,6 +13089,8 @@
     " has no model available. Install or sign in to a provider there to choose one."
   ],
   "3a3930717d8d73b4": "Your draft is saved on this device. Connect to an environment to choose its first model.",
+  "c99c18f5a812b8ef": "Scratch",
+  "1c1001115dd8a76d": "More projects",
   "8110118e77641eb1": "Add an environment before creating a task.",
   "bcac0eb9a240997a": "Loading projects from the saved environment.",
   "ead55509946ea5e7": "Choose a project for what you shared",

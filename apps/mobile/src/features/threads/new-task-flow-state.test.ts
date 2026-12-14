@@ -18,6 +18,20 @@ function draftRoute(key: string, draftId: string) {
 }
 
 describe("new task flow state", () => {
+  it("keeps the Home composer across picker and detail navigation until Home leaves", () => {
+    const home = { key: "home", name: "Home" };
+    updateNewTaskFlowState(home.key, { draftKey: "new-task:home" });
+    for (const route of [
+      { key: "picker", name: "NewTaskProject" },
+      draftRoute("thread", "other"),
+    ]) {
+      pruneNewTaskFlowStates({ routes: [home, route] });
+      expect(readNewTaskFlowState(home.key).draftKey).toBe("new-task:home");
+    }
+    pruneNewTaskFlowStates({ routes: [] });
+    expect(readNewTaskFlowState(home.key)).toBe(INITIAL_NEW_TASK_FLOW_STATE);
+  });
+
   it("keeps a covered draft route's flow while another draft route is pushed above it", () => {
     const routeA = draftRoute("route-a", "draft-a");
     const routeB = draftRoute("route-b", "draft-b");

@@ -11961,6 +11961,7 @@
   "12019a2608ba018f": "Redimensionner le volet de détails",
   "94085cbbb38a0351": "Élargir le volet",
   "d80ba0b64baf79e6": "Rétrécir le volet",
+  "b35f3e01cce70c76": "Réinitialiser",
   "8451b629b604f32b": [["width"], " points de large"],
   "f5e7433b460e2114": "Projet non ajouté",
   "3b89afbe41e33667": "Chemin du dossier",
@@ -12709,7 +12710,6 @@
   "72cc57c144e80e6a": ["Saved rosters (", ["count"], ")"],
   "5be9f0d9936f315b": "Single-model roles",
   "ca1a0fdd2d7e5f4e": "Multi-model panels",
-  "b35f3e01cce70c76": "Réinitialiser",
   "eeee4571457f6109": [
     [
       "count",
@@ -13349,6 +13349,8 @@
     " n’a aucun modèle disponible. Installez un fournisseur ou connectez-vous à l’un d’eux sur cet environnement pour en choisir un."
   ],
   "3a3930717d8d73b4": "Votre brouillon est enregistré sur cet appareil. Connectez-vous à un environnement pour choisir son premier modèle.",
+  "c99c18f5a812b8ef": "Sans projet",
+  "1c1001115dd8a76d": "Autres projets",
   "8110118e77641eb1": "Ajoutez un environnement avant de créer une tâche.",
   "bcac0eb9a240997a": "Chargement des projets depuis l’environnement enregistré.",
   "ead55509946ea5e7": "Choisissez un projet pour ce que vous avez partagé",

@@ -11890,6 +11890,7 @@
   "12019a2608ba018f": "Redimensionar painel de detalhes",
   "94085cbbb38a0351": "Alargar painel",
   "d80ba0b64baf79e6": "Estreitar painel",
+  "b35f3e01cce70c76": "Redefinir",
   "8451b629b604f32b": [["width"], " pontos de largura"],
   "f5e7433b460e2114": "Projeto não adicionado",
   "3b89afbe41e33667": "Caminho da pasta",
@@ -12638,7 +12639,6 @@
   "72cc57c144e80e6a": ["Saved rosters (", ["count"], ")"],
   "5be9f0d9936f315b": "Single-model roles",
   "ca1a0fdd2d7e5f4e": "Multi-model panels",
-  "b35f3e01cce70c76": "Redefinir",
   "eeee4571457f6109": [
     [
       "count",
@@ -13285,6 +13285,8 @@
     " não tem nenhum modelo disponível. Instale um provedor ou entre em um lá para escolher um."
   ],
   "3a3930717d8d73b4": "Seu rascunho está salvo neste dispositivo. Conecte-se a um ambiente para escolher o primeiro modelo.",
+  "c99c18f5a812b8ef": "Sem projeto",
+  "1c1001115dd8a76d": "Mais projetos",
   "8110118e77641eb1": "Adicione um ambiente antes de criar uma tarefa.",
   "bcac0eb9a240997a": "Carregando projetos do ambiente salvo.",
   "ead55509946ea5e7": "Escolha um projeto para o que você compartilhou",

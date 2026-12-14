@@ -122,6 +122,25 @@ describe("resolveDraftProjectSelection", () => {
   const projects = [makeProject("t3code"), makeProject("t3code-2")];
   const draft = { incomingShareId: undefined, pickerClosed: false };
 
+  it("uses a visible inline project without opening the picker, preferring a saved choice", () => {
+    const inline = {
+      ...draft,
+      inlineProject: projects[0],
+      lastProject: { environmentId: "environment", projectId: "t3code-2" },
+    };
+    expect(resolveDraftProjectSelection(null, projects, [], inline)).toEqual({
+      kind: "select",
+      project: projects[1],
+    });
+    expect(
+      resolveDraftProjectSelection(null, projects, [], { ...inline, useLastProject: false }),
+    ).toEqual({ kind: "select", project: projects[0] });
+    expect(resolveDraftProjectSelection(null, [], [], { ...draft, inlineProject: null })).toEqual({
+      kind: "preserve",
+    });
+    expect(resolveDraftProjectSelection(null, projects, [], draft)).toEqual({ kind: "pick" });
+  });
+
   it("selects the only logical project for shared content", () => {
     expect(
       resolveDraftProjectSelection(null, projects, [makeScope(projects)], {
