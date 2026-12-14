@@ -81,7 +81,8 @@ export function androidWorkspaceDestinationAnimation(
     route.name === "PullRequest" ||
     route.name === "Issue" ||
     route.name === "Skill" ||
-    route.name === "Project"
+    route.name === "Project" ||
+    route.name === "Spec"
   )
     return "none" as const;
   if (route.name === "Settings" || !isSettingsRoute(route.name)) return undefined;

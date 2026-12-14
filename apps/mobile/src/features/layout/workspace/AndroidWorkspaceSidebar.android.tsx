@@ -18,6 +18,7 @@ import {
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import { selectedSkillKey } from "../../skills/skillParams";
 import { selectedProjectKey } from "../../projects/projectParams";
+import { selectedSpecKey } from "../../projects/specParams";
 import { selectedIssueKey } from "../../issues/issueParams";
 import { selectedPullRequestKey } from "../../pull-requests/pullRequestSelection";
 import { AndroidHomeFabLayout } from "../../home/AndroidHomeFab";
@@ -44,6 +45,7 @@ export function AndroidWorkspaceSidebar() {
   const selectedPullRequest = useNavigationState(selectedPullRequestKey);
   const selectedSkill = useNavigationState(selectedSkillKey);
   const selectedProject = useNavigationState(selectedProjectKey);
+  const selectedSpec = useNavigationState(selectedSpecKey);
   const selectedIssue = useNavigationState(selectedIssueKey);
   // Settings and the one-page tabs cover the sidebar.
   const coveredByPage =
@@ -77,6 +79,7 @@ export function AndroidWorkspaceSidebar() {
                 <AndroidProjectsList
                   sidebar
                   selectedProjectKey={selectedProject}
+                  selectedSpecKey={selectedSpec}
                   onRequestVisibility={revealPrimarySidebar}
                 />
               </WorkspaceTabsContext>

@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/issues";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ThreadIssueLink } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
@@ -54,9 +55,12 @@ export function useIssueList(targets: ReadonlyArray<IssueListTarget>) {
   };
 }
 
+export const issueListRefreshRevisionAtom = Atom.make(0).pipe(Atom.keepAlive);
+
 /** After a write the list cannot see, such as a new issue filed from a sheet. */
 export function refreshIssueLists(environmentId: EnvironmentId) {
   mergedIssueLists.refreshEnvironment(appAtomRegistry, environmentId);
+  appAtomRegistry.update(issueListRefreshRevisionAtom, (revision) => revision + 1);
 }
 
 const mergedIssueCandidates = createMergedIssueCandidatesAtoms(

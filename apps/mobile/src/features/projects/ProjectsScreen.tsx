@@ -21,6 +21,7 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { filterProjectDirectory, type ProjectDirectoryEntry } from "./projectDirectoryState";
 import { ProjectListRow } from "./ProjectListRow";
+import { SpecsSegment } from "./SpecsSegment";
 import { isSelectedProjectRow, projectParamsKey } from "./projectParams";
 import {
   projectDirectoryAtom,
@@ -33,6 +34,7 @@ import {
 interface ProjectsScreenProps {
   readonly sidebar?: boolean;
   readonly selectedProjectKey?: string | null;
+  readonly selectedSpecKey?: string | null;
 }
 
 export function ProjectsScreen(props: ProjectsScreenProps) {
@@ -50,7 +52,11 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
   const selectSegment = (next: "projects" | "specs" | "sort") => {
     if (next === segment) return;
     setSegment(next);
-    if (props.sidebar && props.selectedProjectKey && next !== "projects") {
+    if (
+      props.sidebar &&
+      ((props.selectedProjectKey && next !== "projects") ||
+        (props.selectedSpecKey && next !== "specs"))
+    ) {
       resetAndroidWorkspace(navigation);
     }
   };
@@ -92,16 +98,18 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
       </View>
       {segment === "projects" ? (
         <ProjectDirectory {...props} bottom={bottom} />
+      ) : segment === "specs" ? (
+        <SpecsSegment
+          sidebar={props.sidebar}
+          selectedSpecKey={props.selectedSpecKey}
+          bottom={bottom}
+        />
       ) : (
         <NativeScrollView contentContainerStyle={{ paddingBottom: bottom }}>
           <EmptyState
             variant="plain"
             title={labels[segment]}
-            detail={
-              segment === "specs"
-                ? gt`Project specs will appear here.`
-                : gt`Projects that need attention will appear here.`
-            }
+            detail={gt`Projects that need attention will appear here.`}
           />
         </NativeScrollView>
       )}

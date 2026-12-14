@@ -49,6 +49,7 @@ export const NativePrimaryColumnContext = createContext<{
   readonly selectedPullRequestKey: string | null;
   readonly selectedSkillKey?: string | null;
   readonly selectedProjectKey?: string | null;
+  readonly selectedSpecKey?: string | null;
   readonly selectedIssueKey: string | null;
 } | null>(null);
 export const NativeWorkspaceInspectorContext = createContext<{

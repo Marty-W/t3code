@@ -30,6 +30,7 @@ const options = {
     "PullRequestReviewers",
     "Skill",
     "Project",
+    "Spec",
     "Settings",
     "SettingsAppearance",
     "GitOverview",
@@ -73,6 +74,28 @@ const page = (state: State) => ({
 });
 
 describe("selectWorkspaceDetail", () => {
+  it("selects a spec by tracker and scope and returns to it after a project jump", () => {
+    const params = {
+      environmentId: "env",
+      projectId: "api",
+      tracker: "linear",
+      host: "linear.app",
+      scope: "API",
+      issueKey: "API-7",
+    };
+    const spec = { name: "Spec", params } as const;
+    expect(workspaceDetailLinkAction({ routes: [spec] })).toEqual(selectWorkspaceDetail(spec));
+    const first = select(home(), spec);
+    const jump = push(first, "Project", { environmentId: "env", projectId: "api" });
+    expect(page(apply(jump, StackActions.pop()))).toEqual({ names: ["Home", "Spec"], index: 1 });
+    const second = select(first, { name: "Spec", params: { ...params, scope: "ALL" } });
+    expect(page(second)).toEqual({ names: ["Home", "Spec"], index: 1 });
+    expect(second.routes[1]).toMatchObject({
+      key: first.routes[1]?.key,
+      params: { ...params, scope: "ALL" },
+    });
+  });
+
   it("selects skill links in place even across environments", () => {
     const skill = { name: "Skill", params: { environmentId: "a", skillId: "recall" } } as const;
     expect(workspaceDetailLinkAction({ routes: [skill] })).toEqual(selectWorkspaceDetail(skill));

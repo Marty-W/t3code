@@ -45,6 +45,7 @@ import { IssueLabelsScreen } from "./features/issues/IssueLabelsScreen";
 import { IssueFilterSearchScreen } from "./features/issues/IssueFilterSearchScreen";
 import { SkillRouteScreen } from "./features/skills/SkillRouteScreen";
 import { ProjectRouteScreen } from "./features/projects/ProjectRouteScreen";
+import { SpecRouteScreen } from "./features/projects/SpecRouteScreen";
 import { IssueRouteScreen } from "./features/issues/IssueRouteScreen";
 import {
   RenderErrorBoundary,
@@ -685,6 +686,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
     Project: createNativeStackScreen({
       screen: ProjectRouteScreen,
       linking: "projects/:environmentId/:projectId",
+      options: pageRoute({ duoMinimize: "never" }),
+    }),
+    Spec: createNativeStackScreen({
+      screen: SpecRouteScreen,
+      linking: "specs/:environmentId/:projectId/:tracker/:scope/:issueKey",
       options: pageRoute({ duoMinimize: "never" }),
     }),
     Issue: createNativeStackScreen({

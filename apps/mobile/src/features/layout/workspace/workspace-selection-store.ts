@@ -64,6 +64,7 @@ function withoutRouteKeys(saved: WorkspaceSelections | undefined): WorkspaceSele
     issues,
     skills,
     projects,
+    projectsSpec,
     settingsKey: _,
     threadsDraft: _draft,
     ...rest
@@ -74,6 +75,7 @@ function withoutRouteKeys(saved: WorkspaceSelections | undefined): WorkspaceSele
     ...(pullRequests ? { pullRequests: omitKey(pullRequests) } : {}),
     ...(skills ? { skills: omitKey(skills) } : {}),
     ...(projects ? { projects: omitKey(projects) } : {}),
+    ...(projectsSpec ? { projectsSpec: omitKey(projectsSpec) } : {}),
     ...(issues ? { issues: omitKey(issues) } : {}),
   };
 }

@@ -209,6 +209,7 @@ function WorkspaceRootContent() {
             <ProjectsScreen
               sidebar={primaryColumn !== null}
               selectedProjectKey={primaryColumn?.selectedProjectKey}
+              selectedSpecKey={primaryColumn?.selectedSpecKey}
             />
           ) : (
             <WorkspaceExtraTab

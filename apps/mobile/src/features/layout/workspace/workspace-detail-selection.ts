@@ -16,6 +16,7 @@ export type WorkspaceDetail =
   | { readonly name: "PullRequest"; readonly params: RootParams["PullRequest"] }
   | { readonly name: "Skill"; readonly params: RootParams["Skill"] }
   | { readonly name: "Project"; readonly params: RootParams["Project"] }
+  | { readonly name: "Spec"; readonly params: RootParams["Spec"] }
   | { readonly name: "Issue"; readonly params: RootParams["Issue"] };
 
 /** Android opens the reviewers sheet over the pull request in the same step. */
@@ -47,6 +48,7 @@ const IDENTITY = {
   PullRequest: ["environmentId", "projectId", "repository", "number", "host"],
   Skill: ["environmentId", "skillId"],
   Project: ["environmentId", "projectId"],
+  Spec: ["environmentId", "projectId", "tracker", "host", "scope", "issueKey"],
   Issue: ["environmentId", "projectId", "tracker", "host", "scope", "issueKey"],
 } as const;
 

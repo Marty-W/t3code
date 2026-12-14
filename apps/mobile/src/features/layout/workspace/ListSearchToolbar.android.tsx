@@ -158,6 +158,7 @@ export function AndroidSkillsList(props: {
 export function AndroidProjectsList(props: {
   readonly sidebar?: boolean;
   readonly selectedProjectKey?: string | null;
+  readonly selectedSpecKey?: string | null;
   readonly onRequestVisibility?: () => void;
 }) {
   const addProject = useAddProjectAction();
@@ -169,7 +170,11 @@ export function AndroidProjectsList(props: {
         onRequestVisibility={props.onRequestVisibility}
       />
       <ScreenContent insetHorizontal={props.sidebar}>
-        <ProjectsScreen sidebar={props.sidebar} selectedProjectKey={props.selectedProjectKey} />
+        <ProjectsScreen
+          sidebar={props.sidebar}
+          selectedProjectKey={props.selectedProjectKey}
+          selectedSpecKey={props.selectedSpecKey}
+        />
       </ScreenContent>
     </View>
   );

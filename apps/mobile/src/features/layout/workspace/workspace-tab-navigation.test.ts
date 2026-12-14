@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { workspaceTabOf } from "./workspace-tabs-state";
 import {
   workspaceSelectionsIn,
   workspaceTabNavigationState,
@@ -28,6 +29,11 @@ const names = (state: { routes: readonly { name: string }[] }) =>
   state.routes.map((route) => route.name);
 
 describe("workspace tab selections", () => {
+  it("keeps spec details and their owning project in the projects tab", () => {
+    expect(workspaceTabOf("Spec")).toBe("projects");
+    expect(workspaceTabOf("Project")).toBe("projects");
+  });
+
   it("remembers the chat, pull request and Settings page each tab showed", () => {
     const afterThread = workspaceSelectionsIn([home, thread], {});
     const afterPullRequest = workspaceSelectionsIn([home, pullRequest], afterThread);
@@ -101,6 +107,22 @@ describe("opening a workspace tab", () => {
         check: { ...available, project: () => false },
       }),
     ).toBeUndefined();
+    const specParams = {
+      environmentId: "env",
+      projectId: "proj-1",
+      tracker: "linear",
+      scope: "API",
+      issueKey: "VIB-7",
+    };
+    const specRoute = { name: "Spec", key: "spec", params: specParams };
+    const savedSpec = workspaceSelectionsIn([home, specRoute], saved);
+    expect(savedSpec.projects).toBeUndefined();
+    expect(savedSpec.projectsSpec).toEqual({ ...specParams, key: "spec" });
+    expect(workspaceTabPage({ routes: [home] }, "projects", savedSpec, columns)).toEqual({
+      name: "Spec",
+      key: "spec",
+      params: specParams,
+    });
   });
 
   it("reopens just the skill identity beside the list unless its environment was removed", () => {

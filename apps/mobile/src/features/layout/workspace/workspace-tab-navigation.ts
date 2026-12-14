@@ -211,20 +211,37 @@ export function workspaceSelectionsIn(
   ) {
     next = { ...next, skills: { environmentId: skillEnvironmentId, skillId, key: skill?.key } };
   }
-  const project = routes.findLast((route) => route.name === "Project");
-  const projectEnvironmentId = stringParam(project?.params, "environmentId");
-  const projectId = stringParam(project?.params, "projectId");
-  if (
-    projectEnvironmentId &&
-    projectId &&
-    (next.projects?.environmentId !== projectEnvironmentId ||
-      next.projects.projectId !== projectId ||
-      next.projects.key !== project?.key)
-  ) {
-    next = {
-      ...next,
-      projects: { environmentId: projectEnvironmentId, projectId, key: project?.key },
-    };
+  const projectOrSpec = routes.findLast(
+    (route) => route.name === "Project" || route.name === "Spec",
+  );
+  if (projectOrSpec?.name === "Spec") {
+    const spec = issueSelection(projectOrSpec.params);
+    if (
+      spec &&
+      (!sameIssue(next.projectsSpec, spec) ||
+        next.projectsSpec?.key !== projectOrSpec.key ||
+        next.projects !== undefined)
+    ) {
+      const { projects: _clearedProject, ...rest } = next;
+      next = { ...rest, projectsSpec: { ...spec, key: projectOrSpec.key } };
+    }
+  } else if (projectOrSpec?.name === "Project") {
+    const projectEnvironmentId = stringParam(projectOrSpec.params, "environmentId");
+    const projectId = stringParam(projectOrSpec.params, "projectId");
+    if (
+      projectEnvironmentId &&
+      projectId &&
+      (next.projects?.environmentId !== projectEnvironmentId ||
+        next.projects.projectId !== projectId ||
+        next.projects.key !== projectOrSpec.key ||
+        next.projectsSpec !== undefined)
+    ) {
+      const { projectsSpec: _clearedSpec, ...rest } = next;
+      next = {
+        ...rest,
+        projects: { environmentId: projectEnvironmentId, projectId, key: projectOrSpec.key },
+      };
+    }
   }
   const list = routes.findIndex((route) => route.name === "Settings");
   const page = list < 0 ? undefined : routes[list + 1];
@@ -302,6 +319,15 @@ function detailRoute(
     );
   }
   if (tab === "projects") {
+    const spec = selections.projectsSpec;
+    if (spec && check.issue(spec)) {
+      return (
+        state.routes.find((route) => {
+          const shown = route.name === "Spec" ? issueSelection(route.params) : undefined;
+          return shown !== undefined && sameIssue(spec, shown);
+        }) ?? { key: spec.key, name: "Spec", params: identityOf(spec) }
+      );
+    }
     const project = selections.projects;
     if (!project || !check.project(project)) return undefined;
     return (

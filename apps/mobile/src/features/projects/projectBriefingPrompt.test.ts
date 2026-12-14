@@ -38,7 +38,7 @@ it("requests a read-only briefing across the cluster and distinguishes zero from
 });
 
 it("identifies the spec in a resume draft", () => {
-  expect(buildSpecResumeDraft({ key: "VIB-7", title: "New project" })).toContain(
-    "VIB-7: New project",
+  expect(buildSpecResumeDraft({ key: "VIB-7", title: "New project" })).toBe(
+    "Resume work on VIB-7: New project",
   );
 });
