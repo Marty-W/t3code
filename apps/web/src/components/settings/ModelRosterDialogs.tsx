@@ -332,12 +332,14 @@ export function ModelRosterBulkSwapDialog({
 export function ModelRosterPresetsPopover({
   presets,
   disabled,
+  canApply,
   onSave,
   onApply,
   onDelete,
 }: {
   readonly presets: readonly RosterPreset[];
   readonly disabled: boolean;
+  readonly canApply: boolean;
   readonly onSave: (name: string) => void;
   readonly onApply: (preset: RosterPreset) => void;
   readonly onDelete: (name: string) => void;
@@ -434,6 +436,7 @@ export function ModelRosterPresetsPopover({
                     <Button
                       size="xs"
                       variant="outline"
+                      disabled={!canApply}
                       onClick={() => {
                         onApply(preset);
                         setOpen(false);

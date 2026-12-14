@@ -21,7 +21,6 @@ import {
   parseModelRules,
   providerOf,
   roleNote,
-  serialiseEntry,
   splitModelOptions,
   updateEntryOption,
   validateRow,
@@ -353,7 +352,17 @@ function RosterSeatControls({
             disabled={disabled}
             value={entry.text}
             aria-label={gt`${{ role }} raw entry`}
-            onChange={(event) => onUpdate(parseEntry(event.target.value, offer))}
+            onChange={(event) => onUpdate({ kind: "text", text: event.target.value })}
+            onBlur={() => {
+              const parsed = parseEntry(entry.text, offer);
+              if (parsed.kind !== "text") onUpdate(parsed);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                const parsed = parseEntry(entry.text, offer);
+                if (parsed.kind !== "text") onUpdate(parsed);
+              }
+            }}
           />
         </div>
       ) : null}
@@ -418,13 +427,13 @@ function RosterRoleRow({
   const messages = useMessages();
   const note = roleNote(row, messages);
   const families = row.panel ? panelFamilies(row.entries, offer) : [];
-  const seenSeatKeys = new Map<string, number>();
-  const keyedSeats = row.entries.map((entry, index) => {
-    const serialised = serialiseEntry(entry, offer) || "empty";
-    const occurrence = (seenSeatKeys.get(serialised) ?? 0) + 1;
-    seenSeatKeys.set(serialised, occurrence);
-    return { entry, index, key: `${row.role}:${serialised}#${occurrence}` };
-  });
+  const displayedEntries: readonly RosterEntry[] =
+    !row.panel && row.entries.length === 0 ? [{ kind: "text", text: "" }] : row.entries;
+  const seatSlots = displayedEntries.map((entry, position) => ({
+    entry,
+    position,
+    slotKey: `${row.role}:seat-${position}`,
+  }));
 
   return (
     <div data-slot="settings-row" className="space-y-3 px-3 py-3.5 sm:px-4">
@@ -454,20 +463,20 @@ function RosterRoleRow({
       </div>
 
       <div className="space-y-2">
-        {keyedSeats.map(({ entry, index, key }) => (
+        {seatSlots.map(({ entry, position, slotKey }) => (
           <RosterSeatControls
-            key={key}
+            key={slotKey}
             role={row.role}
             entry={entry}
-            index={index}
-            entryCount={row.entries.length}
+            index={position}
+            entryCount={displayedEntries.length}
             panel={row.panel}
             offer={offer}
             disabled={disabled}
-            onUpdate={(next) => onUpdateEntry(index, next)}
-            onMoveUp={() => onMoveEntry(index, index - 1)}
-            onMoveDown={() => onMoveEntry(index, index + 1)}
-            onRemove={() => onRemoveSeat(index)}
+            onUpdate={(next) => onUpdateEntry(position, next)}
+            onMoveUp={() => onMoveEntry(position, position - 1)}
+            onMoveDown={() => onMoveEntry(position, position + 1)}
+            onRemove={() => onRemoveSeat(position)}
           />
         ))}
       </div>
@@ -615,23 +624,37 @@ export function ModelRosterEditorView({
     readonly key: string;
     readonly rows: readonly RosterRow[];
   } | null>(null);
+  const [savedOverride, setSavedOverride] = useState<{
+    readonly baseKey: string;
+    readonly markdown: string;
+    readonly rows: readonly RosterRow[];
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
 
-  const rows = loaded && draftState?.key === loaded.key ? draftState.rows : (loaded?.rows ?? []);
+  const activeOverride = loaded && savedOverride?.baseKey === loaded.key ? savedOverride : null;
+  const effectiveLoaded =
+    loaded && activeOverride
+      ? { ...loaded, markdown: activeOverride.markdown, rows: activeOverride.rows }
+      : loaded;
+  const activeKey = effectiveLoaded ? `${effectiveLoaded.key}:${effectiveLoaded.markdown}` : null;
+  const rows =
+    effectiveLoaded && draftState?.key === activeKey
+      ? draftState.rows
+      : (effectiveLoaded?.rows ?? []);
   const setRows = (updater: (current: readonly RosterRow[]) => readonly RosterRow[]) => {
-    if (!loaded) return;
+    if (!effectiveLoaded || !activeKey || saving) return;
     setSaveError(null);
     setDraftState((current) => {
-      const base = current?.key === loaded.key ? current.rows : loaded.rows;
-      return { key: loaded.key, rows: updater(base) };
+      const base = current?.key === activeKey ? current.rows : effectiveLoaded.rows;
+      return { key: activeKey, rows: updater(base) };
     });
   };
 
   const diffs = buildRosterDiff(rows, offer);
-  const edited = loaded ? applyRosterEdits(loaded.markdown, rows, offer) : null;
+  const edited = effectiveLoaded ? applyRosterEdits(effectiveLoaded.markdown, rows, offer) : null;
   const changedRoles = new Set(diffs.map((item) => item.role));
   const problemsByRole = new Map<string, readonly string[]>();
   for (const row of rows) {
@@ -639,10 +662,13 @@ export function ModelRosterEditorView({
     if (problems.length > 0) problemsByRole.set(row.role, problems);
   }
   const hasProblems = problemsByRole.size > 0;
-  const canSave = Boolean(loaded && !saving && diffs.length > 0 && !hasProblems && canWrite);
+  const canSave = Boolean(
+    effectiveLoaded && !saving && diffs.length > 0 && !hasProblems && canWrite,
+  );
 
   const reloadAll = () => {
     setDraftState(null);
+    setSavedOverride(null);
     setSaveError(null);
     onReload();
   };
@@ -657,15 +683,18 @@ export function ModelRosterEditorView({
   };
 
   const handleSave = async () => {
-    if (!loaded || !edited || !canSave) return;
+    if (!loaded || !effectiveLoaded || !edited || !canSave) return;
     setSaving(true);
     setSaveError(null);
-    const errorMessage = await onWriteSheet(edited.markdown);
+    const nextMarkdown = edited.markdown;
+    const errorMessage = await onWriteSheet(nextMarkdown);
     setSaving(false);
     if (errorMessage !== null) {
       setSaveError(errorMessage);
       return;
     }
+    const nextView = buildRosterView(nextMarkdown, loaded.rules, offer);
+    setSavedOverride({ baseKey: loaded.key, markdown: nextMarkdown, rows: nextView.rows });
     setDraftState(null);
   };
 
@@ -752,7 +781,7 @@ export function ModelRosterEditorView({
             <Button
               variant="outline"
               size="sm"
-              disabled={rows.length === 0 || !canWrite}
+              disabled={rows.length === 0 || !canWrite || saving}
               onClick={() => setBulkOpen(true)}
             >
               <ArrowLeftRightIcon className="size-3.5" />
@@ -762,7 +791,8 @@ export function ModelRosterEditorView({
             </Button>
             <ModelRosterPresetsPopover
               presets={presets}
-              disabled={rows.length === 0}
+              disabled={rows.length === 0 || saving}
+              canApply={canWrite && !saving}
               onSave={(name) => savePreset(name, capturePresetRows(rows, offer))}
               onApply={(preset) =>
                 setRows((current) => applyPresetToRows(current, preset.rows, offer))
@@ -789,6 +819,7 @@ export function ModelRosterEditorView({
             <Button
               variant={gitHasUncommittedSheet ? "default" : "outline"}
               size="sm"
+              disabled={diffs.length > 0 || saving}
               onClick={openLandThread}
             >
               <GitCommitHorizontalIcon className="size-3.5" />
@@ -871,10 +902,12 @@ export function ModelRosterEditorView({
                   offer={offer}
                   changed={changedRoles.has(row.role)}
                   problems={problemsByRole.get(row.role) ?? []}
-                  disabled={!canWrite}
+                  disabled={!canWrite || saving}
                   onUpdateEntry={(entryIndex, next) =>
                     updateRowEntries(row.role, (entries) =>
-                      entries.map((item, idx) => (idx === entryIndex ? next : item)),
+                      entries.length === 0
+                        ? [next]
+                        : entries.map((item, idx) => (idx === entryIndex ? next : item)),
                     )
                   }
                   onMoveEntry={() => undefined}
@@ -900,10 +933,12 @@ export function ModelRosterEditorView({
                   offer={offer}
                   changed={changedRoles.has(row.role)}
                   problems={problemsByRole.get(row.role) ?? []}
-                  disabled={!canWrite}
+                  disabled={!canWrite || saving}
                   onUpdateEntry={(entryIndex, next) =>
                     updateRowEntries(row.role, (entries) =>
-                      entries.map((item, idx) => (idx === entryIndex ? next : item)),
+                      entries.length === 0
+                        ? [next]
+                        : entries.map((item, idx) => (idx === entryIndex ? next : item)),
                     )
                   }
                   onMoveEntry={(fromIndex, toIndex) =>
@@ -959,7 +994,12 @@ export function ModelRosterEditorView({
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => setDraftState(null)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => setDraftState(null)}
+                  >
                     <RotateCcwIcon className="size-3.5" />
                     <span>
                       <T>Reset</T>
@@ -990,11 +1030,11 @@ export function ModelRosterEditorView({
         onOpenChange={setBulkOpen}
       />
 
-      {loaded && edited ? (
+      {effectiveLoaded && edited ? (
         <ModelRosterDiffDialog
           open={diffOpen}
           diffs={diffs}
-          beforeMarkdown={loaded.markdown}
+          beforeMarkdown={effectiveLoaded.markdown}
           afterMarkdown={edited.markdown}
           canSave={canSave}
           saving={saving}

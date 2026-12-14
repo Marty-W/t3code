@@ -39,7 +39,7 @@ const ROLE_NOTES: Readonly<Record<string, string>> = {
 
 const TARGET_RE = /^([A-Za-z0-9_-]+)\/([A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*)$/;
 const OPTION_RE = /^([A-Za-z0-9_]+)=([A-Za-z0-9._-]+)$/;
-const SHEET_LINE_RE = /^([a-z][a-z ,-]*[a-z]): (\S(?:.*\S)?)$/;
+const SHEET_LINE_RE = /^([a-z][a-z ,-]*[a-z]):[ \t]*(.*?)[ \t]*$/;
 
 export interface RosterOptionValue {
   readonly id: string;
@@ -562,7 +562,13 @@ export function validateRow(
     }
     if (entry.kind === "inherit") continue;
     if (entry.kind !== "target") continue;
-    concreteKeys.push(serialiseEntry(entry, offer));
+    const serialised = serialiseEntry(entry, offer);
+    const grammarCheck = parseEntryGrammar(serialised, resolve);
+    if (!grammarCheck.ok) {
+      problems.push(grammarCheck.error);
+      continue;
+    }
+    concreteKeys.push(serialised);
     if (!offer) {
       runnable.push(entry);
       continue;
@@ -630,12 +636,11 @@ export function buildRosterView(
     const rawParts =
       initialValue === null
         ? defaults
-        : panel
-          ? initialValue
-              .split(",")
-              .map((part) => part.trim())
-              .filter(Boolean)
-          : [initialValue.trim()];
+        : initialValue.trim() === ""
+          ? [""]
+          : panel
+            ? initialValue.split(",").map((part) => part.trim())
+            : [initialValue.trim()];
     const entries = rawParts.map((part) => parseEntry(part, offer));
     const initialCanonical = serialiseRowEntries({ panel, entries }, offer);
     return {
@@ -686,21 +691,28 @@ export function applyRosterEdits(
   const lines = originalMarkdown.split("\n");
   const parsed = parseModelSheet(originalMarkdown);
   const byRole = new Map(rows.map((row) => [row.role, row]));
+  const removeIndices = new Set<number>();
   for (const diff of diffs) {
     const row = byRole.get(diff.role);
-    const existing =
-      parsed.find((item) => item.key === diff.role) ??
-      (row?.alias ? parsed.find((item) => item.key === row.alias) : undefined);
+    const matches = parsed.filter(
+      (item) => item.key === diff.role || (row?.alias !== null && item.key === row?.alias),
+    );
+    const existing = matches[0];
     if (existing) {
       const idx = existing.line - 1;
       const cr = lines[idx]?.endsWith("\r") ? "\r" : "";
       lines[idx] = `${existing.key}: ${diff.after}${cr}`;
+      for (const duplicate of matches.slice(1)) {
+        removeIndices.add(duplicate.line - 1);
+      }
     } else {
       const insertAt = lines.at(-1) === "" ? lines.length - 1 : lines.length;
       lines.splice(insertAt, 0, `${diff.role}: ${diff.after}`);
     }
   }
-  return { markdown: lines.join("\n"), diffs };
+  const finalLines =
+    removeIndices.size > 0 ? lines.filter((_, idx) => !removeIndices.has(idx)) : lines;
+  return { markdown: finalLines.join("\n"), diffs };
 }
 
 export function buildSheetLineDiff(
