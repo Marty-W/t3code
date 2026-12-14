@@ -62,6 +62,17 @@ function recordSkillPath(names: Set<string>, paths: Set<string>, rawPath: string
   paths.add(normalizeProjectPathForComparison(normalized));
 }
 
+export function mergeInvokedThreadSkills(
+  first: InvokedThreadSkills | null | undefined,
+  second: InvokedThreadSkills | null | undefined,
+): InvokedThreadSkills {
+  const names = new Set<string>(first?.names);
+  const paths = new Set<string>(first?.paths);
+  for (const name of second?.names ?? []) names.add(name);
+  for (const path of second?.paths ?? []) paths.add(path);
+  return { names, paths };
+}
+
 export function extractInvokedThreadSkills(
   turnItems: readonly ThreadStructureTurnItem[],
 ): InvokedThreadSkills {

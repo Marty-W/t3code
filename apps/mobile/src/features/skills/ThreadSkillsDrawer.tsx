@@ -10,7 +10,7 @@ import type {
   ThreadToolOverrides,
 } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { use, useState } from "react";
+import { use, useEffect, useEffectEvent, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppBar } from "../../components/ui/AppBar";
@@ -23,6 +23,7 @@ import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { useBarOverlap, useSheetContentBottomInset } from "../../components/ui/useBarInset";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
+import { orchestrationEnvironment } from "../../state/orchestration";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { threadEnvironment } from "../../state/threads";
@@ -45,12 +46,14 @@ import {
   formatDrawerSectionQuote,
   formatWholeSkillReference,
   insertDrawerSnippetIntoDraft,
+  mergeInvokedThreadSkills,
   mergePendingSkillOverrides,
   orderThreadDrawerSkills,
   providerEnforcesSkillOverrides,
   pruneConvergedSkillOverrides,
   resolveSkillForThreadWorkspace,
   resolveThreadSkillName,
+  type InvokedThreadSkills,
   type PendingSkillOverride,
 } from "./threadSkillsDrawer";
 import { useSkillDocument } from "./useSkillDocument";
@@ -80,9 +83,34 @@ export function ThreadSkillsDrawer(props: {
     serverEnvironment.toolsList({ environmentId, input: { projectId, threadId } }),
   );
   const save = useAtomCommand(threadEnvironment.setToolOverrides, { reportFailure: false });
+  const loadTranscript = useAtomCommand(orchestrationEnvironment.threadTranscript, {
+    reportFailure: false,
+  });
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<SkillCatalogItem | null>(null);
+  const [transcriptInvoked, setTranscriptInvoked] = useState<{
+    readonly key: string;
+    readonly invoked: InvokedThreadSkills | null;
+  } | null>(null);
+  const transcriptKey = scopedThreadKey(environmentId, threadId);
+  const fetchTranscript = useEffectEvent((signal: AbortSignal) =>
+    loadTranscript({ environmentId, input: { threadId } }, { signal }),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Fetch full thread transcript once while the drawer is open so deferred earlier tool calls are scanned for invoked skills.
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchTranscript(controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      const invoked =
+        result._tag === "Success"
+          ? extractInvokedThreadSkills(result.value.items.map((entry) => entry.item))
+          : null;
+      setTranscriptInvoked({ key: transcriptKey, invoked });
+    });
+    return () => controller.abort();
+  }, [transcriptKey]);
+  const loadingTranscript = transcriptInvoked?.key !== transcriptKey;
   const [overrideSync, setOverrideSync] = useState<{
     readonly server: ThreadToolOverrides | undefined;
     readonly pending: Readonly<Record<string, PendingSkillOverride>>;
@@ -179,7 +207,11 @@ export function ThreadSkillsDrawer(props: {
     const key = tool.name.toLowerCase();
     if ((enabled.get(key) ?? tool.settingsEnabled) === false) disabledSkillNames.add(key);
   }
-  const invokedSkills = extractInvokedThreadSkills(props.turnItems ?? []);
+  const liveInvokedSkills = extractInvokedThreadSkills(props.turnItems ?? []);
+  const invokedSkills = mergeInvokedThreadSkills(
+    transcriptInvoked?.key === transcriptKey ? transcriptInvoked.invoked : null,
+    liveInvokedSkills,
+  );
   const { active, other } = orderThreadDrawerSkills({
     items: catalog.items,
     providerId,
@@ -237,9 +269,15 @@ export function ThreadSkillsDrawer(props: {
                   >
                     {gt`Invoked in this thread`}
                   </Text>
-                  <Text className="pt-1 text-sm text-foreground-muted">
-                    {gt`No skills invoked in this thread yet.`}
-                  </Text>
+                  {loadingTranscript ? (
+                    <View className="items-start pt-2">
+                      <AppActivityIndicator size="small" />
+                    </View>
+                  ) : (
+                    <Text className="pt-1 text-sm text-foreground-muted">
+                      {gt`No skills invoked in this thread yet.`}
+                    </Text>
+                  )}
                 </View>
               ) : null
             }
