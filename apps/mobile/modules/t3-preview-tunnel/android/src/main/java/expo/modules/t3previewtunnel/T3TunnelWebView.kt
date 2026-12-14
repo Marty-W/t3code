@@ -3,8 +3,11 @@ package expo.modules.t3previewtunnel
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -16,9 +19,13 @@ import androidx.webkit.ProxyController
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import expo.modules.kotlin.AppContext
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.CompletableFuture
 import kotlin.math.abs
+import kotlin.math.ceil
 
 /**
  * A webview whose loopback is another environment's: `localhost` requests go to a SOCKS listener
@@ -37,6 +44,9 @@ class T3TunnelWebView(context: Context, appContext: AppContext) : ExpoView(conte
   private val onNavigationChange by EventDispatcher()
   private val onLoadError by EventDispatcher()
   private val onPageScroll by EventDispatcher()
+  private val onAnnotationChange by EventDispatcher()
+
+  @Volatile private var annotationSession: String? = null
   private val main = Handler(Looper.getMainLooper())
   private var webView: WebView? = null
   private var listener: SocksListener? = null
@@ -62,8 +72,27 @@ class T3TunnelWebView(context: Context, appContext: AppContext) : ExpoView(conte
     WebViewCompat.setProfile(webView, profile)
     webView.settings.javaScriptEnabled = true
     webView.settings.domStorageEnabled = true
+    // Every frame can call this object. It only reports a selection, never captures or saves.
+    webView.addJavascriptInterface(
+      object {
+        @JavascriptInterface
+        fun changed(session: String?, payload: String?) {
+          if (session == null || session != annotationSession) return
+          if (payload == null || payload.length > 65536) return
+          main.post {
+            if (session == annotationSession && this@T3TunnelWebView.webView === webView) {
+              onAnnotationChange(mapOf("session" to session, "payload" to payload))
+            }
+          }
+        }
+      },
+      "T3Annotation"
+    )
     webView.webViewClient = object : WebViewClient() {
-      override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) = report(true)
+      override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+        annotationSession = null
+        report(true)
+      }
 
       override fun onPageFinished(view: WebView, url: String?) = report(false)
 
@@ -173,6 +202,7 @@ class T3TunnelWebView(context: Context, appContext: AppContext) : ExpoView(conte
 
   /** Called when React removes the view; a detach alone keeps the page for a reattach. */
   fun destroyWebView() {
+    annotationSession = null
     webView?.let {
       removeView(it)
       it.destroy()
@@ -196,6 +226,68 @@ class T3TunnelWebView(context: Context, appContext: AppContext) : ExpoView(conte
   fun goForward() = main.post { webView?.goForward() }
 
   fun reload() = main.post { webView?.reload() }
+
+  fun evaluateAnnotation(session: String?, script: String, promise: Promise) {
+    val view = webView ?: return promise.resolve(false)
+    annotationSession = session
+    view.evaluateJavascript(script) { result ->
+      promise.resolve(result == "true" && view === webView && session == annotationSession)
+    }
+  }
+
+  fun captureAnnotation(session: String, crop: Map<String, Double>, promise: Promise) {
+    val view = webView
+    if (view == null || session != annotationSession || !view.isAttachedToWindow) {
+      return promise.resolve(null)
+    }
+    // Wait for the last pointer event's SVG path to reach Chromium's drawing state.
+    view.postVisualStateCallback(
+      0,
+      object : WebView.VisualStateCallback() {
+        override fun onComplete(requestId: Long) {
+          if (view !== webView || session != annotationSession || !view.isAttachedToWindow) {
+            return promise.resolve(null)
+          }
+          val bitmap =
+            runCatching { drawCrop(view, crop) }.getOrNull() ?: return promise.resolve(null)
+          CompletableFuture.supplyAsync {
+            try {
+              val bytes = ByteArrayOutputStream()
+              check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes))
+              Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+            } finally {
+              bitmap.recycle()
+            }
+          }.whenComplete { png, _ ->
+            promise.resolve(png.takeIf { session == annotationSession })
+          }
+        }
+      }
+    )
+  }
+
+  private fun drawCrop(view: WebView, crop: Map<String, Double>): Bitmap {
+    val x = crop.getValue("x")
+    val y = crop.getValue("y")
+    val left = (x * view.width).toInt().coerceIn(0, view.width)
+    val top = (y * view.height).toInt().coerceIn(0, view.height)
+    val right = ceil((x + crop.getValue("width")) * view.width).toInt().coerceIn(0, view.width)
+    val bottom = ceil((y + crop.getValue("height")) * view.height).toInt().coerceIn(0, view.height)
+    val w = right - left
+    val h = bottom - top
+    require(w > 0 && h > 0)
+    val scale = minOf(1f, 1024f / maxOf(w, h))
+    val bitmap = Bitmap.createBitmap(
+      ceil(w * scale).toInt(),
+      ceil(h * scale).toInt(),
+      Bitmap.Config.ARGB_8888
+    )
+    val canvas = Canvas(bitmap)
+    canvas.scale(scale, scale)
+    canvas.translate(-view.scrollX.toFloat() - left, -view.scrollY.toFloat() - top)
+    view.draw(canvas)
+    return bitmap
+  }
 
   private companion object {
     const val SCROLL_STEP_DP = 24f

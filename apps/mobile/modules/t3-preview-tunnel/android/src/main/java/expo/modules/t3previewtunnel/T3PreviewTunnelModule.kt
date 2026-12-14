@@ -1,5 +1,6 @@
 package expo.modules.t3previewtunnel
 
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.util.concurrent.CompletableFuture
@@ -16,7 +17,13 @@ class T3PreviewTunnelModule : Module() {
     }
 
     View(T3TunnelWebView::class) {
-      Events("onAccessRequest", "onNavigationChange", "onLoadError", "onPageScroll")
+      Events(
+        "onAccessRequest",
+        "onNavigationChange",
+        "onLoadError",
+        "onPageScroll",
+        "onAnnotationChange"
+      )
 
       OnViewDestroys { view: T3TunnelWebView -> view.destroyWebView() }
 
@@ -32,6 +39,22 @@ class T3PreviewTunnelModule : Module() {
       AsyncFunction("goBack") { view: T3TunnelWebView -> view.goBack() }
       AsyncFunction("goForward") { view: T3TunnelWebView -> view.goForward() }
       AsyncFunction("reload") { view: T3TunnelWebView -> view.reload() }
+      AsyncFunction("evaluateAnnotation") {
+          view: T3TunnelWebView,
+          session: String?,
+          script: String,
+          promise: Promise
+        ->
+        view.evaluateAnnotation(session, script, promise)
+      }
+      AsyncFunction("captureAnnotation") {
+          view: T3TunnelWebView,
+          session: String,
+          crop: Map<String, Double>,
+          promise: Promise
+        ->
+        view.captureAnnotation(session, crop, promise)
+      }
     }
   }
 }
