@@ -294,13 +294,22 @@ function DrawerSkillDetail(props: {
       <AppBar title={skill.name} onBack={props.onBack} />
       <ScreenContent insetHorizontal>
         <NativeScrollView
+          className="flex-1"
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ padding: 16, gap: 12 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: bottom, gap: 12 }}
         >
           {skill.description ? (
             <Text className="text-base text-foreground">{skill.description}</Text>
           ) : null}
-          <Button size="compact" label={gt`Open full reader`} onPress={props.onOpen} />
+          <View className="flex-row flex-wrap gap-2">
+            <Button
+              size="compact"
+              tone="primary"
+              label={gt`Drop skill into composer`}
+              onPress={() => onInsert(formatWholeSkillReference(skill, props.providerSkillName))}
+            />
+            <Button size="compact" label={gt`Open full reader`} onPress={props.onOpen} />
+          </View>
           {state.status === "loading" ? <AppActivityIndicator /> : null}
           {state.status === "metadata-only" ? (
             <Text className="text-foreground-muted">{gt`Only metadata is available. This skill is outside your project workspaces.`}</Text>
@@ -346,14 +355,6 @@ function DrawerSkillDetail(props: {
             </>
           ) : null}
         </NativeScrollView>
-        <View className="border-t border-border-subtle px-4 pt-2" style={{ paddingBottom: bottom }}>
-          <Button
-            fullWidth
-            tone="primary"
-            label={gt`Drop skill into composer`}
-            onPress={() => onInsert(formatWholeSkillReference(skill, props.providerSkillName))}
-          />
-        </View>
       </ScreenContent>
     </SheetPane>
   );
