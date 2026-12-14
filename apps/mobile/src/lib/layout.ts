@@ -165,6 +165,25 @@ export function deriveLayout(input: {
   };
 }
 
+export function constrainPrimarySidebarWidth(input: {
+  readonly preferredWidth: number;
+  readonly viewportWidth: number;
+  readonly leadingWidth: number;
+  readonly minWidth: number;
+}): number {
+  const available = input.viewportWidth - input.leadingWidth;
+  const minWidth = Math.max(SPLIT_SIDEBAR_MIN_WIDTH, input.minWidth);
+  const maxWidth = Math.max(
+    minWidth,
+    Math.min(Math.round(available * 0.56), available - INSPECTOR_MIN_MAIN_WIDTH),
+  );
+  return clamp(
+    Number.isFinite(input.preferredWidth) ? Math.round(input.preferredWidth) : minWidth,
+    minWidth,
+    maxWidth,
+  );
+}
+
 export interface VerticalHinge {
   readonly x: number;
   readonly width: number;

@@ -53,6 +53,8 @@ import { AsyncResult } from "effect/reactivity";
 
 import {
   constrainAuxiliaryPaneWidth,
+  constrainPrimarySidebarWidth,
+  INSPECTOR_MIN_MAIN_WIDTH,
   deriveFileInspectorPaneLayout,
   alignListPaneToHinge,
   deriveLayout,
@@ -67,7 +69,8 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { useProjects } from "../../state/entities";
 import { environmentThreadShells } from "../../state/threads";
 import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
-import { mobilePreferencesAtom } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { workspaceConnections } from "../../state/workspace";
 import {
   DEFAULT_MOBILE_PROJECT_GROUPING_SETTINGS,
@@ -105,6 +108,7 @@ import {
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import { PaneContext } from "../../components/ui/Pane";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
+import { WorkspacePaneDivider } from "./workspace-pane-divider";
 import { WorkspaceInspectorPane } from "./workspace-inspector-pane";
 import { WorkspaceInspectorSheet } from "./workspace-inspector-sheet";
 import type { InspectorContent } from "./inspector-panes";
@@ -266,6 +270,7 @@ export function AdaptiveWorkspaceLayout(props: {
     <AdaptiveWorkspaceLayoutContent
       {...props}
       projectGroupingMode={groupingSettings.sidebarProjectGroupingMode}
+      savedSidebarWidth={preferencesResult.value.primarySidebarWidth}
       savedThreadListFilters={preferencesResult.value.threadListFilters}
     />
   );
@@ -279,6 +284,7 @@ function AdaptiveWorkspaceLayoutContent(
     readonly workspaceRouteName: string | undefined;
   } & {
     readonly projectGroupingMode: SidebarProjectGroupingMode;
+    readonly savedSidebarWidth?: number | null | undefined;
     readonly savedThreadListFilters?: ThreadListFilters | undefined;
   },
 ) {
@@ -301,6 +307,12 @@ function AdaptiveWorkspaceLayoutContent(
   const workspacePage =
     Platform.OS === "android" && (androidSettingsOpen || selectedTabUsesColumns === false);
   const navigation = useNavigation();
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const [primarySidebarPreferredWidth, setPrimarySidebarPreferredWidth] = useState(
+    props.savedSidebarWidth ?? null,
+  );
+  const [sidebarResizing, setSidebarResizing] = useState(false);
+  const sidebarDrag = useRef({ start: 0, width: 0 });
   const [primarySidebarPreferredVisible, setPrimarySidebarPreferredVisible] = useState(true);
   const [fileInspectorPreferredVisible, setFileInspectorPreferredVisible] = useState(true);
   const [nativeInspectorWidthFraction, setNativeInspectorWidthFraction] = useState(0.4);
@@ -369,6 +381,11 @@ function AdaptiveWorkspaceLayoutContent(
     setHinge(next);
     setWindowHinge(nextWindow);
   };
+  const width = viewportWidth - navigationRailWidth;
+  const sidebarMinWidth =
+    floatingTabsEnabled && width - floatingTabs.row >= INSPECTOR_MIN_MAIN_WIDTH
+      ? floatingTabs.row
+      : 280;
   const layout = useMemo(() => {
     const aligned = alignListPaneToHinge({
       layout: baseLayout,
@@ -377,25 +394,27 @@ function AdaptiveWorkspaceLayoutContent(
       leadingWidth: navigationRailWidth,
     });
     if (
-      !floatingTabsEnabled ||
-      !aligned.usesSplitView ||
+      Platform.OS !== "android" ||
       aligned.listPaneGap !== undefined ||
-      aligned.listPaneWidth === null ||
-      aligned.listPaneWidth >= floatingTabs.row ||
-      viewportWidth - floatingTabs.row < 320
-    )
+      aligned.listPaneWidth === null
+    ) {
       return aligned;
-    return { ...aligned, listPaneWidth: floatingTabs.row };
+    }
+    const listPaneWidth = constrainPrimarySidebarWidth({
+      preferredWidth: primarySidebarPreferredWidth ?? aligned.listPaneWidth,
+      viewportWidth,
+      leadingWidth: navigationRailWidth,
+      minWidth: sidebarMinWidth,
+    });
+    return { ...aligned, listPaneWidth };
   }, [
     baseLayout,
     hinge,
     navigationRailWidth,
     viewportWidth,
-    floatingTabs.row,
-    floatingTabsEnabled,
+    sidebarMinWidth,
+    primarySidebarPreferredWidth,
   ]);
-  // The rail keeps its room even while the sidebar floats; only the list pane overlays the page.
-  const width = viewportWidth - navigationRailWidth;
   // The sidebar stays mounted under a workspace page, so its list is ready on the way back.
   const shouldRenderPrimarySidebar = layout.usesSplitView;
   const fileInspector = useMemo(
@@ -691,14 +710,38 @@ function AdaptiveWorkspaceLayoutContent(
     : 0;
   // Android's split content is a rounded card: keep it off the screen edge like the list card.
   const contentEndGap = Platform.OS === "android" && layout.usesSplitView ? 4 : 0;
-  // Android's split is one strip: a sidebar slot of fixed width, then the detail pane. The
-  // sidebar never resizes; both slide by one offset, so together they always fill the width.
+  // On a toggle both columns slide by one offset, so together they always fill the width.
   const stripSidebar =
     Platform.OS === "android" &&
     layout.usesSplitView &&
     layout.listPaneWidth !== null &&
     !workspacePage &&
     !sidebarFloats;
+  const beginSidebarResize = () => {
+    const start = layout.listPaneWidth ?? 0;
+    sidebarDrag.current = { start, width: start };
+    setSidebarResizing(true);
+  };
+  const resizeSidebar = (delta: number) => {
+    const next = constrainPrimarySidebarWidth({
+      preferredWidth: sidebarDrag.current.start + delta,
+      viewportWidth,
+      leadingWidth: navigationRailWidth,
+      minWidth: sidebarMinWidth,
+    });
+    // Don't drag the sidebar past the point where an open inspector would hide it.
+    const clamped = Math.min(next, width - inspectorColumnTargetWidth - INSPECTOR_MIN_MAIN_WIDTH);
+    sidebarDrag.current.width = Math.max(sidebarMinWidth, clamped);
+    setPrimarySidebarPreferredWidth(sidebarDrag.current.width);
+  };
+  const endSidebarResize = () => {
+    setSidebarResizing(false);
+    void savePreferences({ primarySidebarWidth: sidebarDrag.current.width });
+  };
+  const resetSidebarWidth = () => {
+    setPrimarySidebarPreferredWidth(null);
+    void savePreferences({ primarySidebarWidth: null });
+  };
   const sidebarSlotWidth = (layout.listPaneWidth ?? 0) + (layout.listPaneGap ?? 0);
   // The pane takes its new width in the commit that starts the sidebar moving, so it rewraps as
   // the strip starts to slide rather than after it lands.
@@ -741,6 +784,7 @@ function AdaptiveWorkspaceLayoutContent(
   ) {
     // A book-posture hinge resizes the visible list pane instead of revealing it.
     const resizingSidebar =
+      !sidebarResizing &&
       listPaneSizing.viewportWidth === viewportWidth &&
       listPaneSizing.workspacePage === workspacePage &&
       listPaneSizing.sidebarVisible &&
@@ -831,6 +875,10 @@ function AdaptiveWorkspaceLayoutContent(
     const targetWidth = panes.primarySidebarVisible
       ? (layout.listPaneWidth ?? 0) + (layout.listPaneGap ?? 0)
       : 0;
+    if (sidebarResizing) {
+      renderedSidebarWidth.set(targetWidth);
+      return;
+    }
     // The content beside it already took its final width when the page closed.
     renderedSidebarWidth.set(
       withTiming(targetWidth, snap ? { duration: 0 } : WORKSPACE_PANE_TIMING, (finished) => {
@@ -847,6 +895,7 @@ function AdaptiveWorkspaceLayoutContent(
     layout.listPaneGap,
     panes.primarySidebarVisible,
     renderedSidebarWidth,
+    sidebarResizing,
     renderedRailWidth,
     settleListPane,
     listPaneFloor,
@@ -894,7 +943,7 @@ function AdaptiveWorkspaceLayoutContent(
   }));
   // How far the strip has slid: 0 with the sidebar shown, minus its width with it gone.
   const stripOffset = useDerivedValue(() =>
-    stripSidebar ? renderedSidebarWidth.value - sidebarSlotWidth : 0,
+    stripSidebar && !sidebarResizing ? renderedSidebarWidth.value - sidebarSlotWidth : 0,
   );
   const sidebarAnimatedStyle = useAnimatedStyle(() => ({
     // Fading a UIKit glass ancestor can leave remounted header effects missing.
@@ -1084,6 +1133,21 @@ function AdaptiveWorkspaceLayoutContent(
             ) : null}
           </Animated.View>
         </Animated.View>
+      ) : null}
+      {stripSidebar &&
+      panes.primarySidebarVisible &&
+      layout.listPaneGap === undefined &&
+      layout.listPaneWidth !== null ? (
+        <WorkspacePaneDivider
+          variant="handle"
+          accessibilityLabel={gt`Sidebar`}
+          currentWidth={layout.listPaneWidth}
+          resizeDirection={1}
+          onResizeStart={beginSidebarResize}
+          onResizeBy={resizeSidebar}
+          onResizeEnd={endSidebarResize}
+          onReset={resetSidebarWidth}
+        />
       ) : null}
       <Animated.View
         className={
