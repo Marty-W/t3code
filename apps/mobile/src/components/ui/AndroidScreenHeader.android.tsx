@@ -1,3 +1,4 @@
+import { AppText } from "./AppText";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { Column, Text as NativeText, RNHostView } from "@expo/ui/jetpack-compose";
 import { useGT } from "gt-react-native";
@@ -55,7 +56,10 @@ export function AndroidScreenHeader(props: {
   const titleTypography = useScaledTextRole("title");
   const subtitleTypography = useScaledTextRole("label");
   const inFormSheet = use(RoutedFormSheetContext);
-  const { paddingTop, paddingBottom } = useToolbarLayout(props.embedded || inFormSheet);
+  const { density, height, paddingTop, paddingBottom } = useToolbarLayout(
+    props.embedded || inFormSheet,
+  );
+  const compact = density === "split-compact";
   const [headerWidth, setHeaderWidth] = useState(0);
   const { visibleActions, overflowActions } = splitAndroidHeaderActions(
     props.actions ?? [],
@@ -79,6 +83,7 @@ export function AndroidScreenHeader(props: {
         />
       ) : null}
       <NativeAppBar
+        compactHeight={compact ? height : undefined}
         navigationIcon={
           props.onBack || props.leading ? (
             <View collapsable={false} className="flex-row items-center">
@@ -96,7 +101,38 @@ export function AndroidScreenHeader(props: {
           ) : undefined
         }
         title={
-          props.titleContent ? (
+          compact ? (
+            <View className="min-w-0 flex-row items-center gap-1.5">
+              {props.titleContent ?? (
+                <>
+                  {props.subtitle ? (
+                    <>
+                      <AppText
+                        numberOfLines={1}
+                        textRole="label"
+                        className={
+                          props.subtitleAccent ? "text-primary-text" : "text-foreground-muted"
+                        }
+                        style={{ maxWidth: "40%" }}
+                      >
+                        {props.subtitle}
+                      </AppText>
+                      <AppText textRole="label" className="text-foreground-muted/60">
+                        /
+                      </AppText>
+                    </>
+                  ) : null}
+                  <AppText
+                    numberOfLines={1}
+                    textRole="headline"
+                    className="shrink text-header-foreground"
+                  >
+                    {props.title}
+                  </AppText>
+                </>
+              )}
+            </View>
+          ) : props.titleContent ? (
             <RNHostView matchContents={{ vertical: true }}>
               <View collapsable={false}>{props.titleContent}</View>
             </RNHostView>
@@ -145,6 +181,7 @@ export function AndroidScreenHeader(props: {
                     key={action.accessibilityLabel}
                     accessibilityLabel={action.accessibilityLabel}
                     className="size-12 items-center justify-center"
+                    style={compact ? { width: height, height } : undefined}
                   >
                     <AppActivityIndicator colorClassName="accent-header-foreground" />
                   </View>

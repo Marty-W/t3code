@@ -27,7 +27,8 @@ export function SearchField({
   onSubmit,
   onClear,
 }: SearchFieldProps) {
-  const { scale, mediumIconSize } = useAndroidControlSizing();
+  const { scale, mediumIconSize, compactHeight } = useAndroidControlSizing();
+  const fieldHeight = compactHeight ? compactHeight - 6 : Math.max(48, 42 * scale);
   // The owner's query can reach this field several commits after a keystroke. Show the native
   // text locally and skip `value`s this field sent itself, so a late one cannot rewrite the field.
   const [field, setField] = useState({ text: value, value, sent: [] as string[] });
@@ -47,7 +48,7 @@ export function SearchField({
     <View
       className="min-w-0 flex-1 flex-row items-center rounded-full border border-input-border bg-input"
       style={{
-        minHeight: Math.max(48, 42 * scale),
+        minHeight: fieldHeight,
         gap: 7 * scale,
         paddingHorizontal: 10.5 * scale,
       }}
@@ -70,7 +71,7 @@ export function SearchField({
         cursorColorClassName="accent-focus"
         selectionHandleColorClassName="accent-focus"
         className="min-w-0 flex-1 font-sans text-base text-foreground"
-        style={{ minHeight: Math.max(48, 42 * scale), paddingVertical: 7 * scale }}
+        style={{ minHeight: fieldHeight, paddingVertical: compactHeight ? 0 : 7 * scale }}
         value={field.text}
         onChangeText={changeText}
         onSubmitEditing={onSubmit}

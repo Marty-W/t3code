@@ -2,6 +2,7 @@ import { useGT } from "gt-react-native";
 import { type RefObject, use, useRef, useState } from "react";
 import { Keyboard, type TextInputInstance, View } from "react-native";
 import { useHardwareBack } from "../../lib/backHandler";
+import { CompactToolbarHeight } from "./useAndroidControlSizing";
 import { useToolbarLayout } from "./useToolbarLayout";
 import { BottomSheetContext } from "./BottomSheetContext";
 import { RoutedFormSheetContext } from "./RoutedFormSheetContext";
@@ -81,7 +82,9 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const gt = useGT();
   const { search, searchState } = props;
   const inFormSheet = use(RoutedFormSheetContext);
-  const { height, paddingTop, paddingBottom } = useToolbarLayout(props.sheet || inFormSheet);
+  const { density, height, paddingTop, paddingBottom } = useToolbarLayout(
+    props.sheet || inFormSheet,
+  );
   const { themeVariables } = useAppearancePreferences();
   const inWorkspace = useHasWorkspaceAppBar();
   const sidebarToggle = useSidebarToggle();
@@ -272,40 +275,42 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
             borderBottomWidth: props.hideBottomBorder ? 0 : undefined,
           }}
         >
-          <View className="flex-row items-center gap-1" style={{ height }}>
-            {inline ? (
-              props.onClose ? (
+          <CompactToolbarHeight value={density === "split-compact" ? height : undefined}>
+            <View className="flex-row items-center gap-1" style={{ height }}>
+              {inline ? (
+                props.onClose ? (
+                  <ScreenHeaderButton
+                    accessibilityLabel={props.closeAccessibilityLabel ?? gt`Close`}
+                    icon="xmark"
+                    onPress={props.onClose}
+                  />
+                ) : props.onBack ? (
+                  <ScreenHeaderButton
+                    accessibilityLabel={gt`Navigate up`}
+                    icon="arrow.left"
+                    onPress={props.onBack}
+                  />
+                ) : null
+              ) : (
                 <ScreenHeaderButton
-                  accessibilityLabel={props.closeAccessibilityLabel ?? gt`Close`}
-                  icon="xmark"
-                  onPress={props.onClose}
-                />
-              ) : props.onBack ? (
-                <ScreenHeaderButton
-                  accessibilityLabel={gt`Navigate up`}
+                  accessibilityLabel={search.closeAccessibilityLabel ?? gt`Close search`}
                   icon="arrow.left"
-                  onPress={props.onBack}
+                  onPress={closeSearch}
                 />
-              ) : null
-            ) : (
-              <ScreenHeaderButton
-                accessibilityLabel={search.closeAccessibilityLabel ?? gt`Close search`}
-                icon="arrow.left"
-                onPress={closeSearch}
-              />
-            )}
-            {searchField}
-            {inBottomSheet && props.refresh ? (
-              <ScreenHeaderButton
-                accessibilityLabel={props.refresh.accessibilityLabel}
-                disabled={props.refresh.disabled}
-                icon="arrow.clockwise"
-                onPress={props.refresh.onPress}
-              />
-            ) : null}
-            {menuView}
-            {inline ? confirmButton : null}
-          </View>
+              )}
+              {searchField}
+              {inBottomSheet && props.refresh ? (
+                <ScreenHeaderButton
+                  accessibilityLabel={props.refresh.accessibilityLabel}
+                  disabled={props.refresh.disabled}
+                  icon="arrow.clockwise"
+                  onPress={props.refresh.onPress}
+                />
+              ) : null}
+              {menuView}
+              {inline ? confirmButton : null}
+            </View>
+          </CompactToolbarHeight>
         </View>
       ) : (
         header

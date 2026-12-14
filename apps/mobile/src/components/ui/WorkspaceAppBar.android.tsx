@@ -16,9 +16,10 @@ import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-con
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
 import { AndroidHeaderIconButton } from "./AndroidScreenHeader.android";
 import type { AppBarAction } from "./AppBar.types";
+import { SymbolView } from "./AppSymbol";
 import { AppText } from "./AppText";
 import { NativeAppBar } from "./NativeAppBar.android";
-import { useAndroidControlSizing } from "./useAndroidControlSizing";
+import { CompactToolbarHeight, useAndroidControlSizing } from "./useAndroidControlSizing";
 import { useControlTheme } from "./useControlTheme";
 import { useToolbarLayout } from "./useToolbarLayout";
 
@@ -140,15 +141,16 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   const searching = search?.active === true;
   const { colors } = useControlTheme();
   const tint = colors["--color-header-foreground"];
-  const { buttonSize } = useAndroidControlSizing();
-  const { height, paddingTop, paddingBottom } = useToolbarLayout();
+  const { buttonSize, mediumIconSize } = useAndroidControlSizing();
+  const { density, height, paddingTop, paddingBottom } = useToolbarLayout();
+  const compact = density === "split-compact";
   const filterMenu = filter ? (
     <AndroidAnchoredMenu
       actions={filter.actions}
       onPressAction={({ nativeEvent }) => filter.onSelect(nativeEvent.event)}
     >
       {(open) =>
-        searching ? (
+        searching || compact ? (
           <AndroidHeaderIconButton
             accessibilityLabel={filter.accessibilityLabel}
             icon={
@@ -173,82 +175,133 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   ) : null;
   return (
     <View className="bg-header" style={{ paddingTop, paddingBottom }}>
-      {searching ? (
-        <View
-          className="flex-row items-center gap-1"
-          style={{
-            height,
-            paddingStart: ACTION_END_INSET,
-            paddingEnd: filterMenu ? ACTION_END_INSET : 16,
-          }}
-        >
-          <AndroidHeaderIconButton
-            accessibilityLabel={gt`Close search`}
-            icon="arrow.left"
-            onPress={search.onClose}
-          />
-          {search.field}
-          {filterMenu}
-        </View>
-      ) : (
-        <View>
-          <NativeAppBar
-            title={
-              <RNHostView matchContents={{ vertical: true }}>
-                <View
-                  collapsable={false}
-                  className={props.actions?.length ? "flex-row items-center" : "justify-center"}
-                  style={{
-                    height: props.actions?.length ? Math.max(ACTION_SIZE, buttonSize) : ACTION_SIZE,
-                  }}
+      <CompactToolbarHeight value={compact ? height : undefined}>
+        {searching ? (
+          <View
+            className="flex-row items-center gap-1"
+            style={{
+              height,
+              paddingStart: ACTION_END_INSET,
+              paddingEnd: filterMenu ? ACTION_END_INSET : 16,
+            }}
+          >
+            <AndroidHeaderIconButton
+              accessibilityLabel={gt`Close search`}
+              icon="arrow.left"
+              onPress={search.onClose}
+            />
+            {search.field}
+            {filterMenu}
+          </View>
+        ) : compact ? (
+          <View
+            className="flex-row items-center gap-2"
+            style={{ height, paddingStart: 12, paddingEnd: filterMenu ? ACTION_END_INSET : 12 }}
+          >
+            <View className="min-w-0 flex-1 flex-row items-center">
+              {props.titleContent ?? (
+                <AppText
+                  textRole="headline"
+                  numberOfLines={1}
+                  className="shrink text-header-foreground"
                 >
-                  {props.titleContent ?? (
-                    <AppText textRole="title" numberOfLines={1} className="text-header-foreground">
-                      {props.title}
-                    </AppText>
-                  )}
-                  {props.actions?.map((action) => (
-                    <AndroidHeaderIconButton key={action.accessibilityLabel} {...action} />
-                  ))}
-                </View>
-              </RNHostView>
-            }
-            // Both slots always exist: Expo UI applies a child insert or removal a frame before the
-            // other children's new props, so changing the slot count drew the wrong glyph mid-switch.
-            nativeActions={
-              <>
-                <IconButton
-                  enabled={search !== undefined}
-                  onClick={search?.onOpen}
-                  modifiers={[
-                    size(ACTION_SIZE, ACTION_SIZE),
-                    ...(search
-                      ? [semantics({ contentDescription: search.accessibilityLabel })]
-                      : []),
-                  ]}
-                >
-                  <Icon source={SEARCH_ICON} size={24} tint={search ? tint : "transparent"} />
-                </IconButton>
-                <Box contentAlignment="center" modifiers={[size(ACTION_SIZE, ACTION_SIZE)]}>
-                  <Icon
-                    source={filter?.customized ? FILTER_FILLED_ICON : FILTER_ICON}
-                    size={24}
-                    tint={filter ? tint : "transparent"}
-                  />
-                </Box>
-              </>
-            }
-          />
-          {filter ? (
-            <View
-              className="absolute"
-              style={{ right: ACTION_END_INSET, top: (height - ACTION_SIZE) / 2 }}
-            >
-              {filterMenu}
+                  {props.title}
+                </AppText>
+              )}
             </View>
-          ) : null}
-        </View>
-      )}
+            {props.actions?.map((action) => (
+              <AndroidHeaderIconButton key={action.accessibilityLabel} {...action} />
+            ))}
+            {search ? (
+              <Pressable
+                accessibilityLabel={search.accessibilityLabel}
+                accessibilityRole="button"
+                onPress={search.onOpen}
+                className="min-w-0 flex-1 flex-row items-center gap-2 rounded-full border border-input-border bg-input px-3"
+                style={{ height: height - 6 }}
+              >
+                <SymbolView
+                  name="magnifyingglass"
+                  size={mediumIconSize}
+                  tintColorClassName="accent-foreground-muted"
+                />
+                <AppText
+                  textRole="label"
+                  numberOfLines={1}
+                  className="shrink text-foreground-muted"
+                >
+                  {search.accessibilityLabel}
+                </AppText>
+              </Pressable>
+            ) : null}
+            {filterMenu}
+          </View>
+        ) : (
+          <View>
+            <NativeAppBar
+              title={
+                <RNHostView matchContents={{ vertical: true }}>
+                  <View
+                    collapsable={false}
+                    className={props.actions?.length ? "flex-row items-center" : "justify-center"}
+                    style={{
+                      height: props.actions?.length
+                        ? Math.max(ACTION_SIZE, buttonSize)
+                        : ACTION_SIZE,
+                    }}
+                  >
+                    {props.titleContent ?? (
+                      <AppText
+                        textRole="title"
+                        numberOfLines={1}
+                        className="text-header-foreground"
+                      >
+                        {props.title}
+                      </AppText>
+                    )}
+                    {props.actions?.map((action) => (
+                      <AndroidHeaderIconButton key={action.accessibilityLabel} {...action} />
+                    ))}
+                  </View>
+                </RNHostView>
+              }
+              // Both slots always exist: Expo UI applies a child insert or removal a frame before the
+              // other children's new props, so changing the slot count drew the wrong glyph mid-switch.
+              nativeActions={
+                <>
+                  <IconButton
+                    enabled={search !== undefined}
+                    onClick={search?.onOpen}
+                    modifiers={[
+                      size(ACTION_SIZE, ACTION_SIZE),
+                      ...(search
+                        ? [semantics({ contentDescription: search.accessibilityLabel })]
+                        : []),
+                    ]}
+                  >
+                    <Icon source={SEARCH_ICON} size={24} tint={search ? tint : "transparent"} />
+                  </IconButton>
+                  <Box contentAlignment="center" modifiers={[size(ACTION_SIZE, ACTION_SIZE)]}>
+                    <Icon
+                      source={filter?.customized ? FILTER_FILLED_ICON : FILTER_ICON}
+                      size={24}
+                      tint={filter ? tint : "transparent"}
+                    />
+                  </Box>
+                </>
+              }
+            />
+            {filter ? (
+              <View
+                className="absolute"
+                style={{ right: ACTION_END_INSET, top: (height - ACTION_SIZE) / 2 }}
+              >
+                {filterMenu}
+              </View>
+            ) : null}
+          </View>
+        )}
+      </CompactToolbarHeight>
     </View>
   );
 }

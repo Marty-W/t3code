@@ -1,12 +1,15 @@
 import { RNHostView, TopAppBar } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth, height } from "@expo/ui/jetpack-compose/modifiers";
 import type { ReactElement } from "react";
+import { View } from "react-native";
+import { CompactToolbarHeight } from "./useAndroidControlSizing";
 import { NativeThemeHost } from "./NativeThemeHost.android";
 import { useControlTheme } from "./useControlTheme";
 import { useToolbarLayout } from "./useToolbarLayout";
 
 /** Internal renderer. The surrounding screen owns status-bar and sheet insets. */
 export function NativeAppBar(props: {
+  readonly compactHeight?: number;
   readonly title: ReactElement;
   readonly navigationIcon?: ReactElement;
   readonly actions?: ReactElement;
@@ -14,7 +17,25 @@ export function NativeAppBar(props: {
   readonly nativeActions?: ReactElement;
 }) {
   const { colors } = useControlTheme();
-  const layout = useToolbarLayout();
+  const layout = useToolbarLayout(true);
+  if (props.compactHeight !== undefined) {
+    return (
+      <CompactToolbarHeight value={props.compactHeight}>
+        <View
+          className="flex-row items-center gap-2"
+          style={{
+            height: props.compactHeight,
+            paddingStart: props.navigationIcon ? 4 : 16,
+            paddingEnd: props.actions ? 4 : 16,
+          }}
+        >
+          {props.navigationIcon}
+          <View className="min-w-0 flex-1 justify-center">{props.title}</View>
+          {props.actions}
+        </View>
+      </CompactToolbarHeight>
+    );
+  }
   return (
     // The bar's height is fixed, so React Native lays out the screen below it from the first frame
     // instead of at zero height until Compose has measured and reported the bar.
