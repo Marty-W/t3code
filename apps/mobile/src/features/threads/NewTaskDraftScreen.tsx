@@ -189,6 +189,11 @@ export function NewTaskDraftScreen(props: {
   const { listScopes, connectedEnvironmentIds, connectedEnvironments, scratchOption } =
     useNewTaskProjectOptions();
   const scratchEnvironment = scratchOption?.ready ? scratchOption.environmentId : null;
+  const activeOfflineScratchEnvironment =
+    scratchEnvironment === null && flow.isScratchDraft && flow.selectedProject
+      ? flow.selectedProject.environmentId
+      : null;
+  const visibleScratchEnvironment = scratchEnvironment ?? activeOfflineScratchEnvironment;
   const {
     chooseProject: selectProject,
     startScratch,
@@ -207,22 +212,24 @@ export function NewTaskDraftScreen(props: {
       environment.environmentLabel,
     ]),
   );
-  const items = layout.usesSplitView
-    ? buildProjectLaunchpadItems({
-        scopes: listScopes,
-        selectedProjectKey,
-        selectedEnvironmentId: flow.selectedEnvironmentId,
-        connectedEnvironmentIds,
-        environmentLabels,
-        scratch: scratchEnvironment
-          ? {
-              selected: flow.isScratchDraft && selectedProjectKey !== null,
-              subtitle:
-                environmentLabels.get(scratchEnvironment) ?? gt`Start a task without a project`,
-            }
-          : null,
-      })
-    : [];
+  const items =
+    Platform.OS === "android" && layout.usesSplitView
+      ? buildProjectLaunchpadItems({
+          scopes: listScopes,
+          selectedProjectKey,
+          selectedEnvironmentId: flow.selectedEnvironmentId,
+          connectedEnvironmentIds,
+          environmentLabels,
+          scratch: visibleScratchEnvironment
+            ? {
+                selected: flow.isScratchDraft && selectedProjectKey !== null,
+                subtitle:
+                  environmentLabels.get(visibleScratchEnvironment) ??
+                  gt`Start a task without a project`,
+              }
+            : null,
+        })
+      : [];
   const firstItem = items[0];
   const firstProject = firstItem?.kind === "project" ? firstItem.project : null;
   const showGrid = items.length > 0;
@@ -555,10 +562,9 @@ export function NewTaskDraftScreen(props: {
       pickableProjectGroups(projectScopes),
       {
         incomingShareId: props.incomingShareId,
-        inlineProject:
-          showGrid && selectedProjectKey === null
-            ? (firstProject ?? (flow.isScratchDraft ? selectedProject : null))
-            : undefined,
+        inlineProject: showGrid
+          ? (firstProject ?? (flow.isScratchDraft ? selectedProject : null))
+          : undefined,
         pickerClosed: initialPickerRef.current === "open" && isFocused,
         useLastProject: saved?.useLastProjectForNewThreads,
         lastProject: saved?.lastThreadProject,

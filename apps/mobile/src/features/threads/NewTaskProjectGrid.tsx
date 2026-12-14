@@ -26,12 +26,7 @@ export function NewTaskProjectGrid(props: {
             : item.kind === "scratch"
               ? gt`Scratch`
               : gt`More projects`;
-        const subtitle =
-          item.kind === "more"
-            ? "+" + item.hiddenCount
-            : item.kind === "project"
-              ? (item.environmentLabel ?? item.subtitle)
-              : item.subtitle;
+        const subtitle = item.kind === "more" ? "+" + item.hiddenCount : item.subtitle;
         return (
           <View key={item.key} className="w-1/2 p-1">
             <Pressable

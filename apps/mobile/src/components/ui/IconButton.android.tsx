@@ -37,6 +37,7 @@ export function IconButton(props: IconButtonProps) {
         : variant === "tonal"
           ? "accent-secondary-foreground"
           : (props.tintColorClassName ?? "accent-foreground");
+  const touchSlop = buttonSize < 48 ? Math.ceil((48 - buttonSize) / 2) : undefined;
   return (
     <View
       accessible
@@ -44,6 +45,7 @@ export function IconButton(props: IconButtonProps) {
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(props.disabled), selected: props.selected }}
       accessibilityActions={[{ name: "activate" }]}
+      hitSlop={touchSlop}
       onAccessibilityAction={() => {
         if (!props.disabled) props.onPress?.();
       }}

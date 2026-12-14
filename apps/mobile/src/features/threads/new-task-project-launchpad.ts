@@ -25,7 +25,13 @@ export type ProjectLaunchpadItem =
     }
   | { readonly kind: "more"; readonly key: "more"; readonly hiddenCount: number };
 
-const PROJECT_LIMIT = 6;
+const MAX_TILES = 4;
+
+function shortWorkspacePath(workspaceRoot: string): string {
+  const parts = workspaceRoot.split(/[\\/]+/).filter(Boolean);
+  if (parts.length <= 2) return workspaceRoot;
+  return parts.slice(-2).join("/");
+}
 
 export function buildProjectLaunchpadItems(input: {
   readonly scopes: ReadonlyArray<HomeProjectScope>;
@@ -39,11 +45,16 @@ export function buildProjectLaunchpadItems(input: {
     scope.projects.find(
       (project) => scopedProjectKey(project.environmentId, project.id) === input.selectedProjectKey,
     );
-  const visible = input.scopes.slice(0, PROJECT_LIMIT);
+  const scratchSlots = input.scratch ? 1 : 0;
+  const needsMoreTile = input.scopes.length + scratchSlots > MAX_TILES;
+  const projectLimit = Math.max(0, MAX_TILES - scratchSlots - (needsMoreTile ? 1 : 0));
+  const visible = input.scopes.slice(0, projectLimit);
   const selected = input.scopes.find((scope) => selectedMember(scope) !== undefined);
-  if (selected && !visible.includes(selected)) visible[PROJECT_LIMIT - 1] = selected;
+  if (selected && projectLimit > 0 && !visible.includes(selected)) {
+    visible[projectLimit - 1] = selected;
+  }
 
-  const items: ProjectLaunchpadItem[] = visible.map((scope) => {
+  const draftItems = visible.map((scope) => {
     const project =
       selectedMember(scope) ??
       getProjectScopeSelectionTarget(
@@ -53,12 +64,34 @@ export function buildProjectLaunchpadItems(input: {
       );
     const environmentLabel = input.environmentLabels.get(project.environmentId) ?? null;
     return {
+      scope,
+      project,
+      environmentLabel,
+    };
+  });
+
+  const labelCounts = new Map<string, number>();
+  for (const entry of draftItems) {
+    const key = `${entry.scope.title}\0${entry.environmentLabel ?? ""}`;
+    labelCounts.set(key, (labelCounts.get(key) ?? 0) + 1);
+  }
+
+  const items: ProjectLaunchpadItem[] = draftItems.map(({ scope, project, environmentLabel }) => {
+    const labelKey = `${scope.title}\0${environmentLabel ?? ""}`;
+    const duplicate = (labelCounts.get(labelKey) ?? 0) > 1;
+    const shortPath = shortWorkspacePath(project.workspaceRoot);
+    const subtitle = duplicate
+      ? environmentLabel
+        ? `${shortPath} · ${environmentLabel}`
+        : shortPath
+      : (environmentLabel ?? project.workspaceRoot);
+    return {
       kind: "project",
       key: scope.key,
       project,
       title: scope.title,
       environmentLabel,
-      subtitle: project.workspaceRoot,
+      subtitle,
       selected: scope === selected,
       faviconFallbacks: groupIconFallbacks(scope.projects, project),
     };

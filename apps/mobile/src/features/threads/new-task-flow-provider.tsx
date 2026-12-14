@@ -347,6 +347,9 @@ export function NewTaskFlowProvider(
             project.environmentId === draftStamp.environmentId &&
             project.id === draftStamp.projectId,
         );
+  const effectiveSelectedProjectKey = stampedProject
+    ? scopedProjectKey(stampedProject.environmentId, stampedProject.id)
+    : selectedProjectKey;
   const selectedEnvironmentId =
     stampedProject?.environmentId ??
     (selectedEnvironmentIdOverride !== null &&
@@ -564,16 +567,33 @@ export function NewTaskFlowProvider(
   };
 
   const providerGroups = groupByProvider(modelOptions);
+  const ensureDraftProjectStamp = () => {
+    if (
+      !selectedProjectDraftKey ||
+      !selectedProject ||
+      !isNewTaskDraftKey(selectedProjectDraftKey)
+    ) {
+      return;
+    }
+    if (getComposerDraftSnapshot(selectedProjectDraftKey).project === undefined) {
+      retargetNewTaskDraft(selectedProjectDraftKey, {
+        environmentId: selectedProject.environmentId,
+        projectId: selectedProject.id,
+      });
+    }
+  };
   const setPrompt = (value: string) => {
     if (!selectedProjectDraftKey) {
       return;
     }
+    ensureDraftProjectStamp();
     setComposerDraftText(selectedProjectDraftKey, value);
   };
   const replaceAttachments = (nextAttachments: ReadonlyArray<DraftComposerAttachment>) => {
     if (!selectedProjectDraftKey) {
       return;
     }
+    ensureDraftProjectStamp();
     replaceComposerDraftAttachments(selectedProjectDraftKey, nextAttachments);
   };
   const appendAttachments = (
@@ -583,6 +603,7 @@ export function NewTaskFlowProvider(
     if (!selectedProjectDraftKey) {
       return 0;
     }
+    ensureDraftProjectStamp();
     return appendComposerDraftAttachments(selectedProjectDraftKey, nextAttachments, {
       appendReference: true,
       skipImageReferencesWithoutText: true,
@@ -988,7 +1009,7 @@ export function NewTaskFlowProvider(
     activeNewTask,
     projectScopes,
     selectedEnvironmentId,
-    selectedProjectKey,
+    selectedProjectKey: effectiveSelectedProjectKey,
     selectedModelKey,
     workspaceMode,
     isGitRepo,
@@ -1024,7 +1045,13 @@ export function NewTaskFlowProvider(
     selectedProviderStatus,
     providerGroups,
     setProject,
-    getSelectedProjectKey: () => readFlow().projectKey,
+    getSelectedProjectKey: () => {
+      const current = readFlow();
+      const stamp = current.draftKey
+        ? getComposerDraftSnapshot(current.draftKey).project
+        : undefined;
+      return stamp ? scopedProjectKey(stamp.environmentId, stamp.projectId) : current.projectKey;
+    },
     unopenableRouteDraft:
       props.routeDraftId !== undefined &&
       (routeDraftResolution.kind === "missing" || routeDraftResolution.kind === "pickProject")

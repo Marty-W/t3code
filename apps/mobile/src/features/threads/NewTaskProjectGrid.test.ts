@@ -38,33 +38,58 @@ describe("buildProjectLaunchpadItems", () => {
     ).toEqual([{ kind: "scratch", key: "scratch", selected: true, subtitle: "Laptop" }]);
   });
 
-  it("shows all six projects without a redundant picker", () => {
+  it("shows up to four tiles directly without an overflow card", () => {
     const items = buildProjectLaunchpadItems({
       ...options,
-      scopes: scopes.slice(0, 6),
+      scopes: scopes.slice(0, 4),
       selectedProjectKey: "local:2",
     });
-    expect(items).toHaveLength(6);
+    expect(items).toHaveLength(4);
     expect(items.find((item) => item.kind === "project" && item.selected)).toMatchObject({
       title: "Project 2",
       environmentLabel: "Laptop",
+      subtitle: "Laptop",
     });
   });
 
-  it("keeps the selected project in the sixth slot and counts the displaced project", () => {
+  it("caps the launchpad to a 2x2 grid with scratch, overflow, and selected project kept visible", () => {
     const selected = scopes[7]!.representative;
     const items = buildProjectLaunchpadItems({
       ...options,
       selectedProjectKey: "local:" + selected.id,
       scratch: { selected: false, subtitle: "Laptop" },
     });
-    expect(items.slice(0, 5).map((item) => item.key)).toEqual(
-      scopes.slice(0, 5).map((scope) => scope.key),
-    );
-    expect(items.slice(5)).toMatchObject([
+    expect(items).toHaveLength(4);
+    expect(items).toMatchObject([
+      { kind: "project", key: scopes[0]!.key, selected: false },
       { kind: "project", project: selected, selected: true },
       { kind: "scratch", selected: false },
-      { kind: "more", hiddenCount: 2 },
+      { kind: "more", hiddenCount: 6 },
+    ]);
+  });
+
+  it("disambiguates duplicate project titles on the same host with workspace paths", () => {
+    const duplicateProjects = [
+      { ...projects[0]!, id: ProjectId.make("a"), title: "api", workspaceRoot: "/work/client/api" },
+      {
+        ...projects[1]!,
+        id: ProjectId.make("b"),
+        title: "api",
+        workspaceRoot: "/work/internal/api",
+      },
+    ];
+    const duplicateScopes = buildHomeProjectScopes({
+      projects: duplicateProjects,
+      environmentId,
+      projectGroupingMode: "separate",
+    });
+    const items = buildProjectLaunchpadItems({
+      ...options,
+      scopes: duplicateScopes,
+    });
+    expect(items).toMatchObject([
+      { kind: "project", title: "api", subtitle: "client/api · Laptop" },
+      { kind: "project", title: "api", subtitle: "internal/api · Laptop" },
     ]);
   });
 });
