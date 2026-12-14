@@ -2,6 +2,7 @@ import { fileBasename } from "@t3tools/shared/path";
 import { useEffect, useEffectEvent, useState } from "react";
 import { parseSkillFrontmatter } from "./skillFrontmatter";
 import type {
+  ParsedSkillFrontmatter,
   SkillCatalogItem,
   SkillDocumentState,
   SkillSupportingFile,
@@ -77,7 +78,15 @@ function metadataOnly(skill: SkillCatalogItem) {
 type LoadedDocument = Exclude<SkillDocumentState, { status: "idle" | "loading" }>;
 
 export async function loadSkillDocument(
-  { skill, filePath }: { readonly skill: SkillCatalogItem; readonly filePath?: string | null },
+  {
+    skill,
+    filePath,
+    cachedSkillFrontmatter,
+  }: {
+    readonly skill: SkillCatalogItem;
+    readonly filePath?: string | null;
+    readonly cachedSkillFrontmatter?: ParsedSkillFrontmatter;
+  },
   io: SkillWorkspaceIo,
   signal?: AbortSignal,
 ): Promise<LoadedDocument> {
@@ -85,15 +94,28 @@ export async function loadSkillDocument(
   if (!workspace) return metadataOnly(skill);
   const activeFilePath = filePath ?? workspace.skillMdPath;
   const listing = listSkillSupportingFiles(workspace, io, signal);
+  const isSkillMd = activeFilePath === workspace.skillMdPath;
+  const skillMdRead =
+    !isSkillMd && !cachedSkillFrontmatter
+      ? io
+          .readFile(
+            { cwd: workspace.cwd, relativePath: workspace.skillMdPath, allowMissing: true },
+            signal,
+          )
+          .then((file) =>
+            file.exists === false ? undefined : parseSkillFrontmatter(file.contents),
+          )
+          .catch(() => undefined)
+      : Promise.resolve(cachedSkillFrontmatter);
   try {
     const { contents, truncated } = await io.readFile(
       { cwd: workspace.cwd, relativePath: activeFilePath, allowMissing: false },
       signal,
     );
-    const frontmatter =
-      activeFilePath === workspace.skillMdPath
-        ? parseSkillFrontmatter(contents)
-        : { ...parseSkillFrontmatter(""), body: contents };
+    const frontmatter = isSkillMd
+      ? parseSkillFrontmatter(contents)
+      : { ...parseSkillFrontmatter(""), body: contents };
+    const skillFrontmatter = isSkillMd ? frontmatter : await skillMdRead;
     return {
       status: "ready",
       skill,
@@ -101,15 +123,18 @@ export async function loadSkillDocument(
       contents,
       truncated,
       frontmatter,
+      ...(skillFrontmatter ? { skillFrontmatter } : {}),
       body: frontmatter.body,
       supportingFiles: await listing,
     };
   } catch (error) {
+    const skillFrontmatter = await skillMdRead;
     return {
       status: "error",
       skill,
       activeFilePath,
       message: error instanceof Error ? error.message : String(error),
+      ...(skillFrontmatter ? { skillFrontmatter } : {}),
       supportingFiles: await listing,
     };
   }
@@ -138,6 +163,11 @@ export function useSkillDocumentWithIo({
   }
   const [result, setResult] = useState<{ sequence: number; state: LoadedDocument } | null>(null);
   const selectedSkill = useEffectEvent(() => skill);
+  const previousSkillFrontmatter =
+    result && result.state.status !== "metadata-only" && result.state.skill.id === skill?.id
+      ? result.state.skillFrontmatter
+      : undefined;
+  const cachedFrontmatter = useEffectEvent(() => previousSkillFrontmatter);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel the previous file RPCs when selection or environment changes.
   useEffect(() => {
     const selected = selectedSkill();
@@ -145,7 +175,11 @@ export function useSkillDocumentWithIo({
     if (!selected || !io || activeFilePath === null) return;
     const controller = new AbortController();
     void loadSkillDocument(
-      { skill: selected, filePath: activeFilePath },
+      {
+        skill: selected,
+        filePath: activeFilePath,
+        cachedSkillFrontmatter: cachedFrontmatter(),
+      },
       io,
       controller.signal,
     ).then((state) => {
@@ -170,6 +204,7 @@ export function useSkillDocumentWithIo({
             skill,
             activeFilePath,
             ...(previousSupportingFiles ? { supportingFiles: previousSupportingFiles } : {}),
+            ...(previousSkillFrontmatter ? { skillFrontmatter: previousSkillFrontmatter } : {}),
           };
   }
   function selectFile(relativePath: string) {

@@ -1,6 +1,7 @@
+import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { buildSkillCopyQuote, SKILL_FORK_HINT } from "./skillCitation";
 import { utf8ByteLength } from "./skillFrontmatter";
-import type { SkillCatalogItem, SkillQueuedNote } from "./skillTypes";
+import type { SkillCatalogItem, SkillQueuedNote, SkillWorkspaceLocation } from "./skillTypes";
 
 export const SKILL_OVERVIEW_HEADING = "Overview";
 
@@ -40,18 +41,20 @@ export function parseSkillMarkdownSections(body: string): readonly SkillMarkdown
       if (marker?.[1]?.startsWith(fence) && !marker[2]?.trim()) fence = undefined;
       continue;
     }
-    if (marker) {
+    if (marker && !(marker[1]!.startsWith("`") && marker[2]!.includes("`"))) {
       fence = marker[1];
       continue;
     }
     const next = /^ {0,3}(#{1,2})[ \t]+(\S.*)$/.exec(line);
     if (!next) continue;
+    const text = next[2]!.replace(/[ \t]+#+[ \t]*$/, "").trim();
+    if (!text) continue;
     if (next[1] === "#") {
-      title ??= next[2]!.trim();
+      title ??= text;
       continue;
     }
     finish(i);
-    heading = next[2]!.trim();
+    heading = text;
     start = i + 1;
   }
   finish(lines.length);
@@ -80,11 +83,14 @@ export function computeSkillTriggerDelta(
   input: OriginalTrigger & {
     readonly draft: SkillTriggerDraft;
     readonly currentTotalAutoBytes: number;
+    readonly enabled?: boolean;
   },
 ): SkillTriggerDelta {
   const { originalDescription, originalInvoke, draft, currentTotalAutoBytes } = input;
-  const originalAutoBytes = originalInvoke === "auto" ? utf8ByteLength(originalDescription) : 0;
-  const draftAutoBytes = draft.invoke === "auto" ? utf8ByteLength(draft.description) : 0;
+  const enabled = input.enabled !== false;
+  const originalAutoBytes =
+    enabled && originalInvoke === "auto" ? utf8ByteLength(originalDescription) : 0;
+  const draftAutoBytes = enabled && draft.invoke === "auto" ? utf8ByteLength(draft.description) : 0;
   const byteDelta = draftAutoBytes - originalAutoBytes;
   return {
     changed: draft.description !== originalDescription || draft.invoke !== originalInvoke,
@@ -158,9 +164,29 @@ export function collectEffectiveSkillQueue(
   return trigger ? [trigger, ...input.queue.notes] : input.queue.notes;
 }
 
+function promptFilePath(
+  relativePath: string,
+  workspace: SkillWorkspaceLocation | null | undefined,
+  projectWorkspaceRoot: string | null | undefined,
+) {
+  if (
+    workspace &&
+    projectWorkspaceRoot &&
+    normalizeProjectPathForComparison(workspace.cwd) !==
+      normalizeProjectPathForComparison(projectWorkspaceRoot)
+  ) {
+    const base = workspace.cwd.replace(/[\\/]+$/, "");
+    return `${base}/${relativePath.replace(/^[\\/]+/, "")}`;
+  }
+  return relativePath;
+}
+
 export function buildSkillIterationPrompt(input: {
-  readonly skill: Pick<SkillCatalogItem, "name" | "origin" | "rawPath">;
+  readonly skill: Pick<SkillCatalogItem, "name" | "origin" | "rawPath"> & {
+    readonly workspace?: SkillWorkspaceLocation | null;
+  };
   readonly skillMdPath: string;
+  readonly projectWorkspaceRoot?: string | null;
   readonly notes: readonly SkillQueuedNote[];
   readonly triggerChange?:
     | (OriginalTrigger & {
@@ -169,8 +195,10 @@ export function buildSkillIterationPrompt(input: {
       })
     | null;
 }): string {
-  const { skill, skillMdPath, notes, triggerChange } = input;
-  const parts = [`Update the \`${skill.name}\` skill in \`${skillMdPath || skill.rawPath}\`.`];
+  const { skill, skillMdPath, projectWorkspaceRoot, notes, triggerChange } = input;
+  const formatFile = (path: string) => promptFilePath(path, skill.workspace, projectWorkspaceRoot);
+  const targetSkillPath = skillMdPath ? formatFile(skillMdPath) : skill.rawPath;
+  const parts = [`Update the \`${skill.name}\` skill in \`${targetSkillPath}\`.`];
   if (skill.origin === "t3-pstack") parts.push(SKILL_FORK_HINT);
   const trigger = triggerChange
     ? buildTriggerQueuedNote({
@@ -184,15 +212,18 @@ export function buildSkillIterationPrompt(input: {
   if (sections.length) {
     parts.push("## Section tweaks");
     for (const section of sections) {
-      const target = section.id.endsWith(":overview") ? "Preamble" : `## ${section.heading}`;
-      parts.push(`\`${section.file}\` · \`${target}\`\n${section.note}`);
+      const isOverview = section.id.endsWith(":overview");
+      const target = isOverview ? "Preamble" : `## ${section.heading}`;
+      const location =
+        !isOverview && section.lineNumber !== undefined ? ` (line ${section.lineNumber})` : "";
+      parts.push(`\`${formatFile(section.file)}\` · \`${target}\`${location}\n${section.note}`);
     }
   }
   const annotations = notes.filter(({ source }) => source === "annotation");
   if (annotations.length) {
     parts.push("## Passage annotations");
     for (const { file, quote, note } of annotations) {
-      parts.push(`\`${file}\`\n${buildSkillCopyQuote({ text: quote ?? "", note })}`);
+      parts.push(`\`${formatFile(file)}\`\n${buildSkillCopyQuote({ text: quote ?? "", note })}`);
     }
   }
   return parts.join("\n\n");

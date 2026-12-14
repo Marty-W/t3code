@@ -57,6 +57,7 @@ export interface SkillQueuedNote {
   readonly source: "annotation" | "section-tweak" | "trigger-edit";
   readonly file: string;
   readonly heading?: string;
+  readonly lineNumber?: number;
   readonly quote?: string;
   readonly note: string;
 }
@@ -144,15 +145,21 @@ export type SkillDocumentState =
       readonly skill: SkillCatalogItem;
       readonly activeFilePath: string;
       readonly supportingFiles?: ReadonlyArray<SkillSupportingFile>;
+      readonly skillFrontmatter?: ParsedSkillFrontmatter;
     }
   | (ActiveSkillDocument & {
       readonly status: "ready";
       readonly contents: string;
       readonly truncated: boolean;
       readonly frontmatter: ParsedSkillFrontmatter;
+      readonly skillFrontmatter?: ParsedSkillFrontmatter;
       readonly body: string;
     })
-  | (ActiveSkillDocument & { readonly status: "error"; readonly message: string });
+  | (ActiveSkillDocument & {
+      readonly status: "error";
+      readonly message: string;
+      readonly skillFrontmatter?: ParsedSkillFrontmatter;
+    });
 
 export interface SkillWorkspaceIo {
   readonly listEntries: (

@@ -206,10 +206,11 @@ function SkillReader({
   }
 
   const workspace = skill?.workspace;
-  const original =
-    state.status === "ready" && state.activeFilePath === workspace?.skillMdPath
-      ? state.frontmatter
-      : skill;
+  const loadedSkillFrontmatter =
+    state.status === "ready" || state.status === "loading" || state.status === "error"
+      ? state.skillFrontmatter
+      : undefined;
+  const original = loadedSkillFrontmatter ?? skill;
   const originalDescription = original?.description ?? "";
   const originalInvoke = original?.invoke ?? "auto";
   const effectiveQueue = workspace
@@ -223,16 +224,20 @@ function SkillReader({
 
   function iterate() {
     if (!target || !skill || !workspace) return;
-    if (!editProject) {
+    const owningProject = catalog.projects.find(
+      (project) => !project.archivedAt && project.id === workspace.projectId,
+    );
+    if (!owningProject) {
       Dialog.alert(gt`No projects available`, gt`No project is available on this machine.`);
       return;
     }
     const prompt = buildSkillIterationPrompt({
       skill,
       skillMdPath: workspace.skillMdPath,
+      projectWorkspaceRoot: owningProject.workspaceRoot,
       notes: effectiveQueue,
     });
-    openDraft(editProject.id, prompt);
+    openDraft(owningProject.id, prompt);
     clearSkillReviewQueue(queueKey);
   }
 
@@ -329,6 +334,7 @@ function SkillReader({
                 <SkillTweakPane
                   queueKey={queueKey}
                   queue={queue}
+                  enabled={skill.enabled}
                   originalDescription={originalDescription}
                   originalInvoke={originalInvoke}
                   currentTotalAutoBytes={catalog.summary.totalAutoDescBytes}

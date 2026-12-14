@@ -43,6 +43,11 @@ it("keeps fenced examples inside the right section and distinguishes repeated he
   expect(sections[1]?.id).not.toBe(sections[2]?.id);
   expect(parseSkillMarkdownSections("Intro")[0]?.heading).toBe("Overview");
   expect(parseSkillMarkdownSections(" \n## Rules")).toHaveLength(1);
+  expect(
+    parseSkillMarkdownSections(
+      "## Usage\n```foo``` inline span\n## Rules ##\nBody\n## C#\nBody\n## Details #\nBody",
+    ).map((s) => s.heading),
+  ).toEqual(["Usage", "Rules", "C#", "Details"]);
 });
 
 const skillMdPath = "skills/review/SKILL.md";
@@ -74,6 +79,19 @@ it("counts only automatic UTF-8 bytes and clamps a stale catalog total", () => {
       draft: { description: "Café", invoke: "auto" },
     }),
   ).toMatchObject({ changed: true, byteDelta: 5, projectedTotalAutoBytes: 15 });
+  expect(
+    computeSkillTriggerDelta({
+      ...budget,
+      enabled: false,
+      draft,
+    }),
+  ).toEqual({
+    changed: true,
+    originalAutoBytes: 0,
+    draftAutoBytes: 0,
+    byteDelta: 0,
+    projectedTotalAutoBytes: 10,
+  });
 });
 
 const annotation: SkillQueuedNote = {
@@ -155,6 +173,34 @@ it("hands one draft all three kinds of edits and only forks upstream skills", ()
   expect(core).toContain("disable-model-invocation: false");
   expect(core).not.toContain("Description before");
   expect(core).not.toContain("Fork into");
+
+  const tracked = buildSkillIterationPrompt({
+    skill: {
+      name: "review",
+      origin: "openbot-local",
+      rawPath: "/other/egg/skill-sources/review/SKILL.md",
+      workspace: {
+        projectId: "fleet" as never,
+        cwd: "/other/egg/skill-sources",
+        relativeDir: "review",
+        skillMdPath: "review/SKILL.md",
+      },
+    },
+    skillMdPath: "review/SKILL.md",
+    projectWorkspaceRoot: "/fleet",
+    notes: [
+      { ...section, file: "review/SKILL.md", lineNumber: 3 },
+      {
+        ...section,
+        id: "section:review/SKILL.md:section-1",
+        file: "review/SKILL.md",
+        lineNumber: 9,
+      },
+    ],
+  });
+  expect(tracked).toContain("`/other/egg/skill-sources/review/SKILL.md`");
+  expect(tracked).toContain("`/other/egg/skill-sources/review/SKILL.md` · `## Rules` (line 3)");
+  expect(tracked).toContain("`/other/egg/skill-sources/review/SKILL.md` · `## Rules` (line 9)");
 });
 
 it("shares edits by skill within an environment and clears only the launched queue", () => {

@@ -22,6 +22,7 @@ import { setSkillTriggerDraft, upsertSkillReviewNote } from "./skillTweakStore";
 export function SkillTweakPane(props: {
   readonly queueKey: string;
   readonly queue: SkillReviewQueueState;
+  readonly enabled: boolean;
   readonly originalDescription: string;
   readonly originalInvoke: SkillTriggerDraft["invoke"];
   readonly currentTotalAutoBytes: number;
@@ -90,6 +91,7 @@ export function SkillTweakPane(props: {
                 source: "section-tweak",
                 file: activeFilePath,
                 heading: section.heading,
+                lineNumber: section.lineNumber,
                 note: text,
               })
             }

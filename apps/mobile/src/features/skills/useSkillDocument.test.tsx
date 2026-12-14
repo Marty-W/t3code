@@ -168,5 +168,6 @@ it("retains supportingFiles while switching files on the same skill", async () =
     status: "ready",
     activeFilePath: guide,
     body: "# Guide",
+    skillFrontmatter: { invoke: "auto" },
   });
 });
