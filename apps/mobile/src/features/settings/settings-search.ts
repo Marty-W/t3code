@@ -184,6 +184,16 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`login`,
     msg({ context: "settings search keyword" })`auth`,
   ],
+  SettingsModelRoster: [
+    msg({ context: "settings search keyword" })`model roster`,
+    msg({ context: "settings search keyword" })`model sheet`,
+    "pstack",
+    "t3-pstack",
+    msg({ context: "settings search keyword" })`models.md`,
+    msg({ context: "settings search keyword" })`bulk swap`,
+    msg({ context: "settings search keyword" })`saved rosters`,
+    msg({ context: "settings search keyword" })`effort`,
+  ],
   SettingsEnvironmentSourceControl: [
     "git",
     msg({ context: "settings search keyword" })`pull requests`,
