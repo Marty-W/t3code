@@ -47,15 +47,13 @@ import {
 import { PortalContainerContext } from "~/components/ui/portal-container";
 import { ToastProvider } from "~/components/ui/toast";
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { reviewEnvironment } from "~/state/review";
 import { serverEnvironment } from "~/state/server";
 import { vcsEnvironment } from "~/state/vcs";
 import { render } from "../../../test/render";
-import {
-  openSkillInspectModal,
-  SkillInspectModalHost,
-  type SkillInspectModalCatalogData,
-} from "./SkillInspectModal";
+import { SkillInspectModalHost, type SkillInspectModalCatalogData } from "./SkillInspectModal";
+import { openSkillInspectModal, resolveSkillQueueKey } from "./skillInspectModalStore";
 import { ThreadSkillsPanel } from "./ThreadSkillsPanel";
 
 const ENV_ID = EnvironmentId.make("env-thread-skills");
@@ -822,7 +820,6 @@ describe("ThreadSkillsPanel and SkillInspectModal", () => {
     timeline.scrollTop = 240;
     expect(timeline.scrollTop).toBe(240);
 
-    // 1. Expand from Right Panel Skills tab -> Read & Edit mode -> Esc restores focus/draft/scroll.
     const expandButton = screen.container.querySelector<HTMLButtonElement>(
       '[data-thread-skill-expand="core:alpha-core"]',
     )!;
@@ -850,7 +847,6 @@ describe("ThreadSkillsPanel and SkillInspectModal", () => {
     expect(composer.value).toBe("Keep my draft intact");
     expect(timeline.scrollTop).toBe(240);
 
-    // 2. Click $skill chip in chat -> opens modal -> Esc restores focus/draft/scroll.
     const chatChip = screen.container.querySelector<HTMLButtonElement>(
       '[data-testid="chat-message-with-chip"] [data-skill-chip]',
     )!;
@@ -870,7 +866,6 @@ describe("ThreadSkillsPanel and SkillInspectModal", () => {
     expect(composer.value).toBe("Keep my draft intact");
     expect(timeline.scrollTop).toBe(240);
 
-    // 3. Click $skill chip in composer -> opens modal -> Esc restores focus/draft/scroll.
     const composerChip = await vi.waitFor(() => {
       const chip = screen.container.querySelector<HTMLButtonElement>(
         '[data-testid="rich-composer-host"] [data-skill-chip]',
@@ -892,5 +887,140 @@ describe("ThreadSkillsPanel and SkillInspectModal", () => {
     expect(document.activeElement).toBe(composer);
     expect(composer.value).toBe("Keep my draft intact");
     expect(timeline.scrollTop).toBe(240);
+  });
+
+  it("handles modal quote into active composer, worktree queue isolation, explicit chip paths, transcript scan failure, and unmaximizing on quote", async () => {
+    const ctx = await setup();
+    const container = document.createElement("div");
+    container.style.width = "1280px";
+    container.style.height = "720px";
+    document.body.appendChild(container);
+    try {
+      const claudeGammaMd =
+        "---\nname: gamma-repo\ndescription: Claude gamma.\n---\n\nBuild with Claude.\n";
+      const worktreeGammaMd =
+        "---\nname: gamma-repo\ndescription: Worktree gamma.\n---\n\nWORKTREE_CONTENT_SENTINEL.\n";
+      const extendedIo: SkillWorkspaceIo = {
+        listEntries: ctx.io.listEntries,
+        readFile: async (input) => {
+          if (
+            input.cwd === "/home/martin/repos/app" &&
+            input.relativePath === ".claude/skills/gamma-repo/SKILL.md"
+          ) {
+            return {
+              relativePath: input.relativePath,
+              contents: claudeGammaMd,
+              byteLength: claudeGammaMd.length,
+              truncated: false,
+              exists: true,
+            };
+          }
+          if (
+            input.cwd === "/home/martin/repos/app-wt" &&
+            input.relativePath === ".agents/skills/gamma-repo/SKILL.md"
+          ) {
+            return {
+              relativePath: input.relativePath,
+              contents: worktreeGammaMd,
+              byteLength: worktreeGammaMd.length,
+              truncated: false,
+              exists: true,
+            };
+          }
+          return ctx.io.readFile(input);
+        },
+      };
+
+      const mainGamma = ctx.catalog.items.find((item) => item.name === "gamma-repo")!;
+      const wtGamma = {
+        ...mainGamma,
+        workspace: { ...mainGamma.workspace!, cwd: "/home/martin/repos/app-wt" },
+      };
+      expect(resolveSkillQueueKey(ENV_ID, wtGamma, ctx.catalog.projects)).not.toBe(
+        resolveSkillQueueKey(ENV_ID, mainGamma, ctx.catalog.projects),
+      );
+
+      useComposerDraftStore.getState().setPrompt(THREAD_REF, "Keep draft");
+      useRightPanelStore.getState().open(THREAD_REF, "skills");
+      useRightPanelStore.getState().setMaximized(THREAD_REF, true);
+      const onFocusComposer = vi.fn();
+      const onOpenNewThread = vi.fn().mockResolvedValue({});
+      const failingTranscript = vi
+        .fn()
+        .mockResolvedValue({ _tag: "Failure" as const, cause: "Transcript too large" });
+
+      await using screen = await render(
+        <RegistryContext.Provider value={ctx.registry}>
+          <PortalContainerContext.Provider value={container}>
+            <ToastProvider>
+              <ThreadSkillsPanel
+                environmentId={ENV_ID}
+                threadRef={THREAD_REF}
+                isServerThread
+                composerDraftTarget={THREAD_REF}
+                projectId={REPO_PROJECT_ID}
+                threadCwd="/home/martin/repos/app-wt"
+                providerId={CLAUDE_ID}
+                driverKind={ProviderDriverKind.make("claudeAgent")}
+                toolOverrides={undefined}
+                turnItems={[]}
+                canOperate
+                canReadFiles
+                catalog={ctx.catalog}
+                io={extendedIo}
+                loadThreadTranscript={failingTranscript}
+                onFocusComposer={onFocusComposer}
+              />
+              <SkillInspectModalHost
+                threadKey={scopedThreadKey(THREAD_REF)}
+                composerDraftTarget={THREAD_REF}
+                environmentId={ENV_ID}
+                projectId={REPO_PROJECT_ID}
+                threadCwd="/home/martin/repos/app-wt"
+                providerId={CLAUDE_ID}
+                catalog={ctx.catalog}
+                io={extendedIo}
+                canReadFiles
+                onFocusComposer={onFocusComposer}
+                onOpenNewThread={onOpenNewThread}
+              />
+            </ToastProvider>
+          </PortalContainerContext.Provider>
+        </RegistryContext.Provider>,
+        { container },
+      );
+
+      await expect
+        .element(screen.getByText("Could not scan earlier thread history."))
+        .toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: /alpha-core/ }).first());
+      await userEvent.click(screen.getByRole("button", { name: "Drop skill into composer" }));
+      await vi.waitFor(() => {
+        expect(
+          useRightPanelStore.getState().byThreadKey[scopedThreadKey(THREAD_REF)]?.maximized,
+        ).toBeUndefined();
+        expect(onFocusComposer).toHaveBeenCalled();
+      });
+
+      openSkillInspectModal({
+        threadRef: THREAD_REF,
+        skillName: "gamma-repo",
+        skillPath: "/home/martin/repos/app/.claude/skills/gamma-repo/SKILL.md",
+      });
+      await expect.element(page.getByText("Build with Claude.")).toBeVisible();
+      await userEvent.keyboard("{Escape}");
+
+      openSkillInspectModal({
+        threadRef: THREAD_REF,
+        skillName: "gamma-repo",
+        skillPath: "/home/martin/repos/app-wt/.agents/skills/gamma-repo/SKILL.md",
+      });
+      await expect.element(page.getByText("WORKTREE_CONTENT_SENTINEL.")).toBeVisible();
+      expect(onOpenNewThread).not.toHaveBeenCalled();
+      await userEvent.keyboard("{Escape}");
+    } finally {
+      ctx.registry.dispose();
+      container.remove();
+    }
   });
 });

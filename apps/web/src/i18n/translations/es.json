@@ -23836,5 +23836,6 @@
   "ecf63f697f75a546": "Este proveedor no permite desactivar skills por hilo.",
   "3747fe94983ade21": "Invocadas en este hilo",
   "ac9f91052260e4d5": "Aún no se ha invocado ninguna skill en este hilo.",
-  "1acb66f59e0c423f": "Todas las skills"
+  "1acb66f59e0c423f": "Todas las skills",
+  "25f479c1ed390332": "No se pudo analizar el historial anterior del hilo."
 }

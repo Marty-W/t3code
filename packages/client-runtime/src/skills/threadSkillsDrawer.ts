@@ -5,6 +5,7 @@ import type {
   ProviderInstanceId,
   ThreadToolOverrides,
 } from "@t3tools/contracts";
+import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
 import {
   normalizeProjectPathForComparison,
   normalizeProjectPathForDispatch,
@@ -109,10 +110,8 @@ export function extractInvokedThreadSkills(
     if (item.type === "user_message") {
       const slash = /^[ \t]*\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?=\s|$)/.exec(item.text);
       if (slash?.[1]) recordInvokedSkillName(names, slash[1]);
-      for (const match of item.text.matchAll(
-        /(?:^|[\s([{"'])\$([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?=$|[\s.,!?;:)\]}"'])/g,
-      )) {
-        if (match[1]) recordInvokedSkillName(names, match[1]);
+      for (const match of item.text.matchAll(SKILL_MENTION_PATTERN)) {
+        if (match[2]) recordInvokedSkillName(names, match[2]);
       }
     }
   }

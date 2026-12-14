@@ -4812,6 +4812,7 @@ export default function ChatView(props: ChatViewProps) {
       />
       <SkillInspectModalHost
         threadKey={routeThreadKey}
+        composerDraftTarget={composerDraftTarget}
         environmentId={activeThread.environmentId}
         projectId={activeThread.projectId}
         threadCwd={activeWorkspaceRoot ?? null}

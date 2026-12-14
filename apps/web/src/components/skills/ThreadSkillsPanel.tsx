@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { resolveSkillForProvider } from "@t3tools/client-runtime/skills/list-state";
-import { skillParamsKey } from "@t3tools/client-runtime/skills/params";
 import {
   buildNextSkillToolOverrides,
   extractInvokedThreadSkills,
@@ -28,6 +27,7 @@ import {
 import { skillReviewQueueAtom } from "@t3tools/client-runtime/skills/tweak-store";
 import type {
   SkillCatalogItem,
+  SkillCatalogProject,
   SkillCatalogProvider,
   SkillWorkspaceIo,
 } from "@t3tools/client-runtime/skills/types";
@@ -67,6 +67,7 @@ import { Switch } from "~/components/ui/switch";
 import { toastManager } from "~/components/ui/toast";
 import { m } from "~/i18n/messages";
 import { useOwnerWindow } from "~/lib/ownerWindow";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
@@ -74,13 +75,18 @@ import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { SkillDiffDialog, type SkillDiffFileContentsLoader } from "./SkillDiffDialog";
-import { openSkillInspectModal, type SkillInspectModalTarget } from "./SkillInspectModal";
+import {
+  openSkillInspectModal,
+  resolveSkillQueueKey,
+  type SkillInspectModalTarget,
+} from "./skillInspectModalStore";
 import { SkillBadges } from "./skillPresentation";
 import { useWebSkillDocument } from "./useWebSkillDocument";
 import { useWebSkillsCatalog } from "./useWebSkillsCatalog";
 
 export interface ThreadSkillsPanelCatalogData {
   readonly items: readonly SkillCatalogItem[];
+  readonly projects?: readonly SkillCatalogProject[] | undefined;
   readonly providers: readonly SkillCatalogProvider[];
   readonly isLoading: boolean;
   readonly error: string | null;
@@ -164,6 +170,7 @@ function ThreadSkillRow({
 function ThreadSkillDetailView({
   environmentId,
   skill,
+  projects,
   providerSkillName,
   canReadFiles,
   io,
@@ -174,6 +181,7 @@ function ThreadSkillDetailView({
 }: {
   readonly environmentId: EnvironmentId;
   readonly skill: SkillCatalogItem;
+  readonly projects: readonly SkillCatalogProject[];
   readonly providerSkillName: string;
   readonly canReadFiles: boolean;
   readonly io?: SkillWorkspaceIo | null | undefined;
@@ -185,7 +193,7 @@ function ThreadSkillDetailView({
   const gt = useGT();
   const [diffOpen, setDiffOpen] = useState(false);
   const { state, refresh } = useWebSkillDocument({ environmentId, skill, io });
-  const queueKey = skillParamsKey({ environmentId, skillId: skill.id });
+  const queueKey = resolveSkillQueueKey(environmentId, skill, projects);
   const queue = useAtomValue(skillReviewQueueAtom(queueKey));
   const workspace = skill.workspace;
   const loadedFrontmatter =
@@ -425,8 +433,11 @@ export function ThreadSkillsPanel({
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<SkillCatalogItem | null>(null);
+  const [transcriptRetryNonce, setTranscriptRetryNonce] = useState(0);
   const [transcriptInvoked, setTranscriptInvoked] = useState<{
     readonly key: string;
+    readonly retryNonce: number;
+    readonly status: "ready" | "error";
     readonly invoked: InvokedThreadSkills | null;
   } | null>(null);
 
@@ -441,16 +452,32 @@ export function ThreadSkillsPanel({
     const controller = new AbortController();
     void fetchTranscript(controller.signal).then((result) => {
       if (controller.signal.aborted) return;
-      const invoked =
-        result._tag === "Success"
-          ? extractInvokedThreadSkills(result.value.items.map((entry) => entry.item))
-          : null;
-      setTranscriptInvoked({ key: transcriptKey, invoked });
+      if (result._tag === "Success") {
+        setTranscriptInvoked({
+          key: transcriptKey,
+          retryNonce: transcriptRetryNonce,
+          status: "ready",
+          invoked: extractInvokedThreadSkills(result.value.items.map((entry) => entry.item)),
+        });
+      } else {
+        setTranscriptInvoked({
+          key: transcriptKey,
+          retryNonce: transcriptRetryNonce,
+          status: "error",
+          invoked: null,
+        });
+      }
     });
     return () => controller.abort();
-  }, [isServerThread, transcriptKey]);
+  }, [isServerThread, transcriptKey, transcriptRetryNonce]);
 
-  const loadingTranscript = isServerThread && transcriptInvoked?.key !== transcriptKey;
+  const currentTranscript =
+    transcriptInvoked?.key === transcriptKey &&
+    transcriptInvoked.retryNonce === transcriptRetryNonce
+      ? transcriptInvoked
+      : null;
+  const loadingTranscript = isServerThread && currentTranscript === null;
+  const transcriptFailed = isServerThread && currentTranscript?.status === "error";
 
   const [overrideSync, setOverrideSync] = useState<{
     readonly server: ThreadToolOverrides | undefined;
@@ -497,6 +524,7 @@ export function ThreadSkillsPanel({
     const existing = store.getComposerDraft(composerDraftTarget)?.prompt ?? "";
     const nextPrompt = insertDrawerSnippetIntoDraft(existing, snippet);
     store.setPrompt(composerDraftTarget, nextPrompt);
+    useRightPanelStore.getState().setMaximized(threadRef, false);
     view.requestAnimationFrame(() => {
       if (onFocusComposer) {
         onFocusComposer();
@@ -550,6 +578,7 @@ export function ThreadSkillsPanel({
       <ThreadSkillDetailView
         environmentId={environmentId}
         skill={skill}
+        projects={catalog.projects ?? []}
         providerSkillName={providerSkillName}
         canReadFiles={canReadFiles}
         io={io}
@@ -578,7 +607,7 @@ export function ThreadSkillsPanel({
 
   const liveInvokedSkills = extractInvokedThreadSkills(turnItems);
   const invokedSkills = mergeInvokedThreadSkills(
-    transcriptInvoked?.key === transcriptKey ? transcriptInvoked.invoked : null,
+    currentTranscript?.invoked ?? null,
     liveInvokedSkills,
   );
   const { active, other } = orderThreadDrawerSkills({
@@ -676,6 +705,21 @@ export function ThreadSkillsPanel({
                     />
                   );
                 })}
+                {transcriptFailed ? (
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground">
+                    <span>
+                      <T>Could not scan earlier thread history.</T>
+                    </span>
+                    <Button
+                      type="button"
+                      size="micro"
+                      variant="outline"
+                      onClick={() => setTranscriptRetryNonce((value) => value + 1)}
+                    >
+                      {gt`Retry`}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             ) : !query.trim() ? (
               <div data-thread-skills-section="invoked" className="px-3 pt-3 pb-1">
@@ -686,6 +730,20 @@ export function ThreadSkillsPanel({
                   <div className="flex items-center gap-1.5 pt-1.5 text-xs text-muted-foreground">
                     <Spinner className="size-3" />
                     <span>{gt`Scanning thread transcript…`}</span>
+                  </div>
+                ) : transcriptFailed ? (
+                  <div className="flex items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
+                    <span>
+                      <T>Could not scan earlier thread history.</T>
+                    </span>
+                    <Button
+                      type="button"
+                      size="micro"
+                      variant="outline"
+                      onClick={() => setTranscriptRetryNonce((value) => value + 1)}
+                    >
+                      {gt`Retry`}
+                    </Button>
                   </div>
                 ) : (
                   <p className="pt-1 text-xs text-muted-foreground">

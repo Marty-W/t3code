@@ -342,7 +342,7 @@ it("extracts only skills actually invoked or read in thread turn items", () => {
     } as never,
     {
       type: "user_message",
-      text: "/grilling please also use $deslop on this diff",
+      text: "/grilling please also use **$deslop**, $verify-mobile… and 请用，$architect。",
     } as never,
   ]);
   expect([...invoked.names].sort()).toEqual([

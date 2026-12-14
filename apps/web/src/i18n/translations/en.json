@@ -23536,5 +23536,6 @@
   "ecf63f697f75a546": "This provider can’t mute skills for individual threads.",
   "3747fe94983ade21": "Invoked in this thread",
   "ac9f91052260e4d5": "No skills invoked in this thread yet.",
-  "1acb66f59e0c423f": "All skills"
+  "1acb66f59e0c423f": "All skills",
+  "25f479c1ed390332": "Could not scan earlier thread history."
 }

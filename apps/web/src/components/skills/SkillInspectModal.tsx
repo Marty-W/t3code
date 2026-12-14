@@ -1,8 +1,13 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { resolveSkillWorkspace } from "@t3tools/client-runtime/skills/catalog";
+import {
+  buildSkillWorkspaceRoots,
+  resolveSkillWorkspace,
+} from "@t3tools/client-runtime/skills/catalog";
 import { utf8ByteLength } from "@t3tools/client-runtime/skills/frontmatter";
 import { resolveSkillChipTarget } from "@t3tools/client-runtime/skills/links";
-import { resolveSkillForThreadWorkspace } from "@t3tools/client-runtime/skills/thread-drawer";
+import {
+  insertDrawerSnippetIntoDraft,
+  resolveSkillForThreadWorkspace,
+} from "@t3tools/client-runtime/skills/thread-drawer";
 import type {
   SkillCatalogItem,
   SkillCatalogProject,
@@ -17,8 +22,11 @@ import type {
   ScopedProjectRef,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { fileBasename, normalizeProjectPathForDispatch } from "@t3tools/shared/path";
-import { Atom } from "effect/reactivity";
+import {
+  fileBasename,
+  normalizeProjectPathForComparison,
+  normalizeProjectPathForDispatch,
+} from "@t3tools/shared/path";
 import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
@@ -26,16 +34,23 @@ import { flushSync } from "react-dom";
 
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { composerFloatingLayerProps } from "~/components/chat/composerEventScope";
-import { registerChatOverlay } from "~/components/chat/threadOverlayRetention";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogClose, DialogPopup, DialogTitle } from "~/components/ui/dialog";
+import { useComposerDraftStore, type DraftId } from "~/composerDraftStore";
 import { isContextMenuOpen } from "~/contextMenuFallback";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useRemoteOpenState, type RemoteOpenState } from "~/remoteOpen";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { SkillDetailPane, type SkillDetailMode } from "./SkillDetailPane";
 import type { SkillDiffFileContentsLoader } from "./SkillDiffDialog";
+import {
+  closeSkillInspectModal,
+  getSkillInspectModalState,
+  openSkillInspectModal,
+  subscribeSkillInspectModal,
+  type SkillInspectModalTarget,
+} from "./skillInspectModalStore";
 import {
   buildSkillNvimUrl,
   launchSkillInNvim,
@@ -43,16 +58,7 @@ import {
 } from "./skillNvimOpen";
 import { useWebSkillsCatalog } from "./useWebSkillsCatalog";
 
-export interface SkillInspectModalTarget {
-  readonly threadRef: ScopedThreadRef;
-  readonly skillId?: string | undefined;
-  readonly skillName?: string | undefined;
-  readonly skillPath?: string | undefined;
-  readonly skillDescription?: string | null | undefined;
-  readonly initialSkill?: SkillCatalogItem | undefined;
-  readonly initialFilePath?: string | null | undefined;
-  readonly initialMode?: SkillDetailMode | undefined;
-}
+export { openSkillInspectModal, type SkillInspectModalTarget };
 
 export interface SkillInspectModalCatalogData {
   readonly items: readonly SkillCatalogItem[];
@@ -63,40 +69,6 @@ export interface SkillInspectModalCatalogData {
   readonly error: string | null;
   readonly refresh: () => void;
 }
-
-type SkillInspectModalState = {
-  readonly threadKey: string;
-  readonly target: SkillInspectModalTarget;
-} | null;
-
-const skillInspectModalAtom = Atom.make<SkillInspectModalState>(null).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("chat:skill-inspect-modal"),
-);
-
-export function openSkillInspectModal(target: SkillInspectModalTarget): void {
-  appAtomRegistry.set(skillInspectModalAtom, {
-    threadKey: scopedThreadKey(target.threadRef),
-    target,
-  });
-}
-
-function closeSkillInspectModal(): void {
-  appAtomRegistry.set(skillInspectModalAtom, null);
-}
-
-function subscribeSkillInspectModal(listener: () => void): () => void {
-  return appAtomRegistry.subscribe(skillInspectModalAtom, listener);
-}
-
-function getSkillInspectModalState(): SkillInspectModalState {
-  return appAtomRegistry.get(skillInspectModalAtom);
-}
-
-registerChatOverlay((shown) => {
-  const current = appAtomRegistry.get(skillInspectModalAtom);
-  if (current !== null && !shown(current.threadKey)) closeSkillInspectModal();
-});
 
 function isEditableKeyboardEvent(event: KeyboardEvent, doc: Document): boolean {
   if (isEditableFocused(event.target) || isEditableFocused(doc.activeElement)) {
@@ -119,6 +91,33 @@ function hasNestedOpenOverlay(doc: Document, selfPopup: HTMLElement | null): boo
   return false;
 }
 
+function skillDirectoryKey(path: string): string {
+  return normalizeProjectPathForComparison(path)
+    .replaceAll("\\", "/")
+    .replace(/\/SKILL\.md$/i, "");
+}
+
+function matchesExplicitSkillPath(item: SkillCatalogItem, targetPath: string): boolean {
+  const wanted = skillDirectoryKey(targetPath);
+  if (!wanted) return false;
+  if (item.rawPath && skillDirectoryKey(item.rawPath) === wanted) return true;
+  if (item.workspace) {
+    const workspacePath = `${item.workspace.cwd.replace(/[\\/]+$/, "")}/${item.workspace.skillMdPath.replace(/^[\\/]+/, "")}`;
+    if (skillDirectoryKey(workspacePath) === wanted) return true;
+  }
+  return false;
+}
+
+function workspaceRootsForModal(
+  projects: readonly SkillCatalogProject[],
+  projectId: ProjectId | null,
+  threadCwd: string | null,
+) {
+  const worktrees =
+    threadCwd && projectId ? [{ projectId, cwd: normalizeProjectPathForDispatch(threadCwd) }] : [];
+  return buildSkillWorkspaceRoots(projects, worktrees);
+}
+
 function buildFallbackSkillItem(input: {
   readonly target: SkillInspectModalTarget;
   readonly projects: readonly SkillCatalogProject[];
@@ -131,22 +130,7 @@ function buildFallbackSkillItem(input: {
   const name =
     target.skillName?.trim() ||
     (rawPath ? fileBasename(rawPath.replace(/[/\\]SKILL\.md$/i, "")) : "skill");
-  const roots = [
-    ...(threadCwd && projectId
-      ? [
-          {
-            projectId,
-            cwd: normalizeProjectPathForDispatch(threadCwd),
-            kind: "worktree" as const,
-          },
-        ]
-      : []),
-    ...projects.map((project) => ({
-      projectId: project.id,
-      cwd: normalizeProjectPathForDispatch(project.workspaceRoot),
-      kind: "workspace-root" as const,
-    })),
-  ];
+  const roots = workspaceRootsForModal(projects, projectId, threadCwd);
   const workspace = rawPath ? resolveSkillWorkspace(rawPath, roots) : null;
   return {
     id: target.skillId ?? (rawPath ? `path:${rawPath}` : `name:${name}`),
@@ -162,9 +146,74 @@ function buildFallbackSkillItem(input: {
   };
 }
 
+function resolveModalSkill(input: {
+  readonly target: SkillInspectModalTarget;
+  readonly catalog: SkillInspectModalCatalogData;
+  readonly projectId: ProjectId | null;
+  readonly threadCwd: string | null;
+  readonly providerId: ProviderInstanceId | null;
+}): SkillCatalogItem {
+  const { target, catalog, projectId, threadCwd, providerId } = input;
+  const explicitPath = target.skillPath?.trim() ?? "";
+  if (explicitPath) {
+    if (target.initialSkill && matchesExplicitSkillPath(target.initialSkill, explicitPath)) {
+      return target.initialSkill;
+    }
+    const exactCatalogMatch = catalog.items.find((item) =>
+      matchesExplicitSkillPath(item, explicitPath),
+    );
+    if (exactCatalogMatch) return exactCatalogMatch;
+    const roots = workspaceRootsForModal(catalog.projects, projectId, threadCwd);
+    const workspace = resolveSkillWorkspace(explicitPath, roots);
+    const nameMatch = resolveSkillChipTarget({
+      catalogItems: catalog.items,
+      skillId: target.skillId ?? target.initialSkill?.id,
+      name: target.skillName ?? target.initialSkill?.name,
+      preferredProjectId: projectId,
+    });
+    const base =
+      nameMatch ??
+      target.initialSkill ??
+      buildFallbackSkillItem({ target, projects: catalog.projects, projectId, threadCwd });
+    return {
+      ...base,
+      id: nameMatch ? `path:${skillDirectoryKey(explicitPath)}` : base.id,
+      rawPath: explicitPath,
+      workspace,
+    };
+  }
+
+  const resolvedFromCatalog = resolveSkillChipTarget({
+    catalogItems: catalog.items,
+    skillId: target.skillId ?? target.initialSkill?.id,
+    name: target.skillName ?? target.initialSkill?.name,
+    path: target.initialSkill?.rawPath,
+    preferredProjectId: projectId,
+  });
+  const baseSkill =
+    resolvedFromCatalog ??
+    target.initialSkill ??
+    buildFallbackSkillItem({
+      target,
+      projects: catalog.projects,
+      projectId,
+      threadCwd,
+    });
+  return projectId !== null
+    ? resolveSkillForThreadWorkspace({
+        skill: baseSkill,
+        providers: catalog.providers,
+        providerId,
+        projectId,
+        threadCwd,
+      })
+    : baseSkill;
+}
+
 function SkillInspectModalContent({
   environmentId,
   target,
+  composerDraftTarget,
   catalog,
   projectId,
   threadCwd,
@@ -181,6 +230,7 @@ function SkillInspectModalContent({
 }: {
   readonly environmentId: EnvironmentId;
   readonly target: SkillInspectModalTarget;
+  readonly composerDraftTarget?: ScopedThreadRef | DraftId | undefined;
   readonly catalog: SkillInspectModalCatalogData;
   readonly projectId: ProjectId | null;
   readonly threadCwd: string | null;
@@ -219,37 +269,25 @@ function SkillInspectModalContent({
     target.initialFilePath ?? null,
   );
 
-  const resolvedFromCatalog = resolveSkillChipTarget({
-    catalogItems: catalog.items,
-    skillId: target.skillId ?? target.initialSkill?.id,
-    name: target.skillName ?? target.initialSkill?.name,
-    path: target.skillPath ?? target.initialSkill?.rawPath,
-    preferredProjectId: projectId,
-  });
-  const baseSkill =
-    selectedOverride?.skill ??
-    resolvedFromCatalog ??
-    target.initialSkill ??
-    buildFallbackSkillItem({
-      target,
-      projects: catalog.projects,
-      projectId,
-      threadCwd,
-    });
   const activeSkill =
-    projectId !== null
-      ? resolveSkillForThreadWorkspace({
-          skill: baseSkill,
-          providers: catalog.providers,
-          providerId,
-          projectId,
-          threadCwd,
-        })
-      : baseSkill;
+    selectedOverride?.skill ??
+    resolveModalSkill({ target, catalog, projectId, threadCwd, providerId });
   const initialFilePath = selectedOverride ? selectedOverride.filePath : target.initialFilePath;
 
   const close = () => {
     flushSync(onClose);
+    onFocusComposer?.();
+  };
+
+  const handleQuoteIntoActiveThread = (markdown: string) => {
+    const draftTarget = composerDraftTarget ?? target.threadRef;
+    const store = useComposerDraftStore.getState();
+    const existing = store.getComposerDraft(draftTarget)?.prompt ?? "";
+    store.setPrompt(draftTarget, insertDrawerSnippetIntoDraft(existing, markdown));
+    flushSync(() => {
+      useRightPanelStore.getState().setMaximized(target.threadRef, false);
+      onClose();
+    });
     onFocusComposer?.();
   };
 
@@ -358,6 +396,7 @@ function SkillInspectModalContent({
           io={io}
           canReadFiles={canReadFiles}
           onOpenNewThread={onOpenNewThread}
+          onQuoteInThread={handleQuoteIntoActiveThread}
           onOpenScratchProject={onOpenScratchProject}
           onOpenInNvim={onOpenInNvim}
           remoteOpenState={remoteOpenStateOverride}
@@ -371,6 +410,7 @@ function SkillInspectModalContent({
 function SkillInspectModal(props: {
   readonly environmentId: EnvironmentId;
   readonly target: SkillInspectModalTarget;
+  readonly composerDraftTarget?: ScopedThreadRef | DraftId | undefined;
   readonly projectId: ProjectId | null;
   readonly threadCwd: string | null;
   readonly providerId: ProviderInstanceId | null;
@@ -399,6 +439,7 @@ function SkillInspectModal(props: {
 
 export function SkillInspectModalHost({
   threadKey,
+  composerDraftTarget,
   environmentId,
   projectId,
   threadCwd,
@@ -414,6 +455,7 @@ export function SkillInspectModalHost({
   loadDiffFileContents,
 }: {
   readonly threadKey: string;
+  readonly composerDraftTarget?: ScopedThreadRef | DraftId | undefined;
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId | null;
   readonly threadCwd: string | null;
@@ -447,6 +489,7 @@ export function SkillInspectModalHost({
       key={targetKey}
       environmentId={environmentId}
       target={state.target}
+      composerDraftTarget={composerDraftTarget}
       projectId={projectId}
       threadCwd={threadCwd}
       providerId={providerId}

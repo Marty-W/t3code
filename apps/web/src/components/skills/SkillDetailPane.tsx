@@ -5,7 +5,6 @@ import {
   resolveSkillLinkTargetPath,
   resolveSkillMarkdownLink,
 } from "@t3tools/client-runtime/skills/links";
-import { skillParamsKey } from "@t3tools/client-runtime/skills/params";
 import {
   collectEffectiveSkillQueue,
   parseSkillMarkdownSections,
@@ -68,6 +67,7 @@ import { useRemoteOpenState, type RemoteOpenState } from "~/remoteOpen";
 import { useEnvironmentScope } from "~/state/session";
 import { SkillDiffDialog, type SkillDiffFileContentsLoader } from "./SkillDiffDialog";
 import { SkillEditPane } from "./SkillEditPane";
+import { resolveSkillQueueKey } from "./skillInspectModalStore";
 import {
   buildSkillNvimUrl,
   launchSkillInNvim,
@@ -148,6 +148,7 @@ export function SkillDetailPane({
   io,
   canReadFiles: canReadFilesOverride,
   onOpenNewThread,
+  onQuoteInThread: onQuoteInThreadOverride,
   onOpenScratchProject,
   onOpenInNvim,
   remoteOpenState: remoteOpenStateOverride,
@@ -181,6 +182,7 @@ export function SkillDetailPane({
   readonly onOpenNewThread?:
     | ((projectRef: ScopedProjectRef, options: { readonly prompt: string }) => Promise<unknown>)
     | undefined;
+  readonly onQuoteInThread?: ((markdown: string) => void) | undefined;
   readonly onOpenScratchProject?:
     | ((
         environmentId: EnvironmentId,
@@ -256,7 +258,7 @@ export function SkillDetailPane({
 
   const queueKey =
     environmentId !== null && skill
-      ? skillParamsKey({ environmentId, skillId: skill.id })
+      ? resolveSkillQueueKey(environmentId, skill, projects)
       : "__none__";
   const queue = useAtomValue(skillReviewQueueAtom(queueKey));
 
@@ -393,6 +395,10 @@ export function SkillDetailPane({
   };
 
   const handleQuoteInThread = (markdown: string) => {
+    if (onQuoteInThreadOverride) {
+      onQuoteInThreadOverride(markdown);
+      return;
+    }
     if (!environmentId || !editProject) return;
     void openNewThread(scopeProjectRef(environmentId, editProject.id), {
       prompt: markdown,
@@ -827,7 +833,10 @@ export function SkillDetailPane({
                 filePath={state.activeFilePath}
                 fileLabel={activeFileLabel}
                 resetKey={`${environmentId}:${skill.id}:${state.activeFilePath}`}
-                canQuoteInThread={environmentId !== null && editProject !== null}
+                canQuoteInThread={
+                  Boolean(onQuoteInThreadOverride) ||
+                  (environmentId !== null && editProject !== null)
+                }
                 onQueueAnnotation={handleQueueAnnotation}
                 onQuoteInThread={handleQuoteInThread}
               />
