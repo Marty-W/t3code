@@ -433,7 +433,7 @@ export function SkillSelectionToolbar({
             event.stopPropagation();
             return;
           }
-          if (isCommentSubmitShortcut(event, note, true)) {
+          if (isCommentSubmitShortcut(event, note, false, true)) {
             event.preventDefault();
             submitQueuedNote();
           }

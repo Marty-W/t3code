@@ -38,12 +38,14 @@ function useWebSkillDocumentWithIo({
   skill,
   initialFilePath,
   io,
+  refreshNonce = 0,
 }: {
   readonly skill: SkillCatalogItem | null;
   readonly initialFilePath?: string | null | undefined;
   readonly io: SkillWorkspaceIo | null;
+  readonly refreshNonce?: number | undefined;
 }) {
-  const key = JSON.stringify([
+  const selectionKey = JSON.stringify([
     skill?.id,
     skill?.workspace?.cwd,
     skill?.workspace?.skillMdPath,
@@ -51,9 +53,31 @@ function useWebSkillDocumentWithIo({
   ]);
   const startPath =
     skill?.workspace && io ? (initialFilePath ?? skill.workspace.skillMdPath) : null;
-  const [request, setRequest] = useState({ key, io, activeFilePath: startPath, sequence: 0 });
-  if (request.key !== key || request.io !== io) {
-    setRequest({ key, io, activeFilePath: startPath, sequence: request.sequence + 1 });
+  const [request, setRequest] = useState({
+    selectionKey,
+    refreshNonce,
+    io,
+    activeFilePath: startPath,
+    sequence: 0,
+    bypassFrontmatterCache: false,
+  });
+  if (request.selectionKey !== selectionKey || request.io !== io) {
+    setRequest({
+      selectionKey,
+      refreshNonce,
+      io,
+      activeFilePath: startPath,
+      sequence: request.sequence + 1,
+      bypassFrontmatterCache: false,
+    });
+  } else if (request.refreshNonce !== refreshNonce) {
+    setRequest({
+      ...request,
+      refreshNonce,
+      activeFilePath: request.activeFilePath ?? startPath,
+      sequence: request.sequence + 1,
+      bypassFrontmatterCache: true,
+    });
   }
   const [result, setResult] = useState<{
     readonly sequence: number;
@@ -66,13 +90,13 @@ function useWebSkillDocumentWithIo({
       : undefined;
   const cachedFrontmatter = useEffectEvent(() => previousSkillFrontmatter);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel stale file RPCs when selection, active file, or environment changes.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel stale file RPCs when selection, active file, refresh nonce, or environment changes.
   useEffect(() => {
     const selected = selectedSkill();
-    const { io: activeIo, activeFilePath, sequence } = request;
+    const { io: activeIo, activeFilePath, sequence, bypassFrontmatterCache } = request;
     if (!selected || !activeIo || activeFilePath === null) return;
     const controller = new AbortController();
-    const cached = cachedFrontmatter();
+    const cached = bypassFrontmatterCache ? undefined : cachedFrontmatter();
     void loadSkillDocument(
       {
         skill: selected,
@@ -116,11 +140,16 @@ function useWebSkillDocumentWithIo({
       ...current,
       activeFilePath: relativePath,
       sequence: current.sequence + 1,
+      bypassFrontmatterCache: false,
     }));
   }
 
   function refresh() {
-    setRequest((current) => ({ ...current, sequence: current.sequence + 1 }));
+    setRequest((current) => ({
+      ...current,
+      sequence: current.sequence + 1,
+      bypassFrontmatterCache: true,
+    }));
   }
 
   return { state, activeFilePath, selectFile, refresh };
@@ -131,6 +160,7 @@ export function useWebSkillDocument(input: {
   readonly skill: SkillCatalogItem | null;
   readonly initialFilePath?: string | null | undefined;
   readonly io?: SkillWorkspaceIo | null | undefined;
+  readonly refreshNonce?: number | undefined;
 }) {
   const registry = useContext(RegistryContext);
   const io =
@@ -143,5 +173,6 @@ export function useWebSkillDocument(input: {
     skill: input.skill,
     initialFilePath: input.initialFilePath ?? null,
     io,
+    refreshNonce: input.refreshNonce,
   });
 }

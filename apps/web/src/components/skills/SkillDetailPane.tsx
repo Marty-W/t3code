@@ -46,7 +46,14 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { useContext, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { fileMarkdownBaseDir } from "~/components/files/FileMarkdownPreview";
@@ -59,6 +66,7 @@ import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { m } from "~/i18n/messages";
+import { observeResize } from "~/lib/observeResize";
 import { cn, randomUUID } from "~/lib/utils";
 import { useEnvironmentScope } from "~/state/session";
 import { SkillDiffDialog, type SkillDiffFileContentsLoader } from "./SkillDiffDialog";
@@ -210,6 +218,9 @@ export function SkillDetailPane({
   canCreateSkill = false,
   onBack,
   readScrollRef,
+  refreshNonce,
+  onPaneActivate,
+  hidden = false,
   io,
   canReadFiles: canReadFilesOverride,
   onOpenNewThread,
@@ -231,10 +242,13 @@ export function SkillDetailPane({
   readonly headerActions?: ReactNode;
   readonly onSelectSkill: (skill: SkillCatalogItem, initialFile?: string) => void;
   readonly onActiveFileChange?: (filePath: string) => void;
-  readonly onNewSkill?: () => void;
+  readonly onNewSkill?: (() => void) | undefined;
   readonly canCreateSkill?: boolean;
-  readonly onBack?: () => void;
+  readonly onBack?: (() => void) | undefined;
   readonly readScrollRef?: RefObject<HTMLDivElement | null>;
+  readonly refreshNonce?: number | undefined;
+  readonly onPaneActivate?: (() => void) | undefined;
+  readonly hidden?: boolean;
   readonly io?: SkillWorkspaceIo | null | undefined;
   readonly canReadFiles?: boolean | undefined;
   readonly onOpenNewThread?:
@@ -258,10 +272,30 @@ export function SkillDetailPane({
   const openScratch = onOpenScratchProject ?? defaultOpenScratch;
   const [testingSkill, setTestingSkill] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
-  const [outlineOpen, setOutlineOpen] = useState(true);
-  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const [outlineOverride, setOutlineOverride] = useState<boolean | null>(null);
+  const [isCompactDetail, setIsCompactDetail] = useState(false);
+  const [activeHeading, setActiveHeading] = useState<{
+    readonly scope: string;
+    readonly id: string;
+  } | null>(null);
   const [scrollViewport, setScrollViewport] = useState<HTMLDivElement | null>(null);
+  const [detailSection, setDetailSection] = useState<HTMLElement | null>(null);
   const markdownContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measures the detail pane width via observeResize to auto-collapse the heading outline on narrow screens.
+  useLayoutEffect(() => {
+    if (!detailSection) return;
+    const measure = () => {
+      const width = detailSection.clientWidth;
+      if (width > 0) {
+        setIsCompactDetail(width < 680);
+      }
+    };
+    measure();
+    return observeResize(detailSection, measure);
+  }, [detailSection]);
+
+  const outlineOpen = outlineOverride ?? !isCompactDetail;
 
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
@@ -286,6 +320,7 @@ export function SkillDetailPane({
     skill,
     initialFilePath: initialFilePath ?? null,
     io,
+    refreshNonce,
   });
 
   const queueKey =
@@ -328,6 +363,8 @@ export function SkillDetailPane({
     state.status === "ready" || state.status === "error" || state.status === "loading"
       ? state.activeFilePath
       : null;
+  const activeHeadingScope = `${skill?.id ?? ""}:${activeFile ?? ""}`;
+  const activeHeadingId = activeHeading?.scope === activeHeadingScope ? activeHeading.id : null;
 
   const sections =
     state.status === "ready"
@@ -337,7 +374,9 @@ export function SkillDetailPane({
   const handleSelectFile = (relativePath: string) => {
     selectFile(relativePath);
     onActiveFileChange?.(relativePath);
-    setActiveHeadingId(null);
+    setActiveHeading(null);
+    onPaneActivate?.();
+    readScrollRef?.current?.focus({ preventScroll: true });
   };
 
   const handleModeSelection = (nextMode: SkillDetailMode) => {
@@ -380,7 +419,11 @@ export function SkillDetailPane({
       return () => handleSelectFile(resolved.relativePath);
     }
     if (resolved.kind === "skill") {
-      return () => onSelectSkill(resolved.skill, resolved.initialFile);
+      return () => {
+        onPaneActivate?.();
+        onSelectSkill(resolved.skill, resolved.initialFile);
+        readScrollRef?.current?.focus({ preventScroll: true });
+      };
     }
     if (catalogIsLoading) {
       const targetPath = resolveSkillLinkTargetPath({
@@ -400,11 +443,14 @@ export function SkillDetailPane({
   };
 
   const scrollToHeading = (section: SkillMarkdownSection, index: number) => {
-    setActiveHeadingId(section.id);
+    setActiveHeading({ scope: activeHeadingScope, id: section.id });
+    onPaneActivate?.();
     const container = markdownContainerRef.current;
-    if (!container) return;
-    const target = findHeadingElement(container, section, index, sections);
-    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (container) {
+      const target = findHeadingElement(container, section, index, sections);
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    readScrollRef?.current?.focus({ preventScroll: true });
   };
 
   const handleQueueAnnotation = (quote: string, note: string) => {
@@ -429,8 +475,12 @@ export function SkillDetailPane({
   if (!skill) {
     return (
       <section
+        ref={setDetailSection}
         aria-label={gt`Skill detail`}
-        className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-2 p-8 text-center"
+        className={cn(
+          "min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-2 p-8 text-center",
+          hidden ? "hidden" : "flex",
+        )}
       >
         {catalogIsLoading ? (
           <p className="text-sm text-muted-foreground">
@@ -466,9 +516,15 @@ export function SkillDetailPane({
 
   return (
     <section
+      ref={setDetailSection}
       aria-label={skill.name}
       data-skill-detail=""
-      className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background"
+      onPointerDownCapture={onPaneActivate}
+      onFocusCapture={onPaneActivate}
+      className={cn(
+        "h-full min-h-0 min-w-0 flex-1 flex-col bg-background",
+        hidden ? "hidden" : "flex",
+      )}
     >
       <header className="flex shrink-0 flex-col gap-2 border-b border-border px-5 py-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -576,7 +632,7 @@ export function SkillDetailPane({
           <div
             role="tablist"
             aria-label={gt`Skill files`}
-            className="flex flex-wrap items-center gap-1 pt-0.5"
+            className="flex flex-nowrap items-center gap-1 overflow-x-auto pt-0.5 pb-1"
           >
             <button
               type="button"
@@ -585,7 +641,7 @@ export function SkillDetailPane({
               data-skill-file-tab={workspace.skillMdPath}
               onClick={() => handleSelectFile(workspace.skillMdPath)}
               className={cn(
-                "cursor-pointer rounded-md border px-2 py-0.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                "shrink-0 cursor-pointer whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 activeFile === workspace.skillMdPath
                   ? "border-primary/40 bg-primary/12 font-medium text-foreground"
                   : "border-transparent bg-muted/50 text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -604,7 +660,7 @@ export function SkillDetailPane({
                   data-skill-file-tab={file.relativePath}
                   onClick={() => handleSelectFile(file.relativePath)}
                   className={cn(
-                    "cursor-pointer rounded-md border px-2 py-0.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    "shrink-0 cursor-pointer whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                     selected
                       ? "border-primary/40 bg-primary/12 font-medium text-foreground"
                       : "border-transparent bg-muted/50 text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -637,7 +693,10 @@ export function SkillDetailPane({
               }}
               tabIndex={-1}
               data-skill-read-scroll=""
-              className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 py-5 outline-none scrollbar-gutter-both"
+              className={cn(
+                "min-h-0 min-w-0 flex-1 overflow-y-auto outline-none scrollbar-gutter-both",
+                isCompactDetail ? "px-4 py-4" : "px-6 py-5",
+              )}
             >
               {environmentId === null ? (
                 <div className="py-12 text-center">
@@ -720,8 +779,12 @@ export function SkillDetailPane({
                 aria-label={gt`Heading outline`}
                 data-skill-outline=""
                 className={cn(
-                  "flex shrink-0 flex-col border-l border-border bg-sidebar/20",
-                  outlineOpen ? "w-52" : "w-9 items-center",
+                  "flex shrink-0 flex-col border-l border-border",
+                  outlineOpen
+                    ? isCompactDetail
+                      ? "absolute inset-y-0 right-0 z-20 w-52 bg-background shadow-lg"
+                      : "w-52 bg-sidebar/20"
+                    : "w-9 items-center bg-sidebar/20",
                 )}
               >
                 <div className="flex items-center justify-between gap-1 border-b border-border px-2.5 py-2">
@@ -741,7 +804,7 @@ export function SkillDetailPane({
                         variant="ghost-muted"
                         aria-label={outlineOpen ? gt`Collapse outline` : gt`Expand outline`}
                         aria-expanded={outlineOpen}
-                        onClick={() => setOutlineOpen((value) => !value)}
+                        onClick={() => setOutlineOverride(!outlineOpen)}
                       >
                         {outlineOpen ? <ChevronRightIcon /> : <ListTreeIcon />}
                       </Button>

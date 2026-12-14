@@ -79,6 +79,11 @@ export function SkillsCatalogColumn({
   canCreateSkill,
   onBack,
   searchInputRef,
+  listScrollRef,
+  onSearchSubmit,
+  onPaneActivate,
+  fullWidth = false,
+  hidden = false,
 }: {
   readonly environmentId: EnvironmentId | null;
   readonly connectedEnvironments: readonly SkillEnvironmentOption[];
@@ -107,6 +112,11 @@ export function SkillsCatalogColumn({
   readonly canCreateSkill: boolean;
   readonly onBack: () => void;
   readonly searchInputRef: RefObject<HTMLInputElement | null>;
+  readonly listScrollRef?: RefObject<HTMLDivElement | null>;
+  readonly onSearchSubmit?: () => void;
+  readonly onPaneActivate?: () => void;
+  readonly fullWidth?: boolean;
+  readonly hidden?: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -135,7 +145,13 @@ export function SkillsCatalogColumn({
     <aside
       aria-label={gt`Skills catalog`}
       data-skills-catalog=""
-      className="flex h-full min-h-0 w-80 shrink-0 flex-col border-r border-border bg-sidebar/40 lg:w-96"
+      onPointerDownCapture={onPaneActivate}
+      onFocusCapture={onPaneActivate}
+      className={cn(
+        "h-full min-h-0 shrink-0 flex-col bg-sidebar/40",
+        hidden ? "hidden" : "flex",
+        fullWidth ? "w-full" : "w-72 border-r border-border lg:w-80 xl:w-96",
+      )}
     >
       <div className="flex h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 border-b border-border px-3">
         <SharedTooltipTrigger
@@ -237,13 +253,21 @@ export function SkillsCatalogColumn({
               placeholder={gt`Search skills… (/)`}
               onChange={(event) => onQueryChange(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Escape") {
                   event.preventDefault();
                   event.stopPropagation();
                   if (query.length > 0) {
                     onQueryChange("");
                   }
                   event.currentTarget.blur();
+                  return;
+                }
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  event.currentTarget.blur();
+                  onSearchSubmit?.();
                 }
               }}
             />
@@ -372,7 +396,10 @@ export function SkillsCatalogColumn({
       </div>
 
       <div
-        ref={listContainerRef}
+        ref={(node) => {
+          listContainerRef.current = node;
+          if (listScrollRef) listScrollRef.current = node;
+        }}
         role="listbox"
         aria-label={gt`Skill list`}
         className="min-h-0 flex-1 overflow-y-auto p-1.5"

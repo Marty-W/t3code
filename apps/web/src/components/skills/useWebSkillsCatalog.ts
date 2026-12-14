@@ -167,7 +167,7 @@ export function useWebSkillsCatalog(environmentId: EnvironmentId | null) {
     ...catalog,
     projects,
     providers,
-    isLoading: environmentId !== null && ready && current === null,
+    isLoading: environmentId !== null && current === null,
     isRefreshing: current !== null && current.revision !== revision,
     error: current?.error ?? null,
     refresh: () => setRevision((value) => value + 1),

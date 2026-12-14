@@ -41,6 +41,7 @@ import {
   type SkillsCatalogViewData,
   type SkillsWorkspaceSearch,
 } from "./SkillsWorkspacePage";
+import { useWebSkillsCatalog } from "./useWebSkillsCatalog";
 
 const ENV_ID = EnvironmentId.make("env-1");
 const AGENTS_PROJECT_ID = ProjectId.make("project-agents");
@@ -665,5 +666,158 @@ describe("SkillsWorkspacePage", () => {
 
     await userEvent.keyboard("{Escape}");
     expect(ctx.onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles Ctrl+Enter queueing, focused-row Enter, search-Enter Test, Refresh body reload, and outline reset", async () => {
+    using ctx = await setup();
+    let alphaContents = ALPHA_MD;
+    const dynamicIo: SkillWorkspaceIo = {
+      listEntries: ctx.io.listEntries,
+      readFile: async (input) => {
+        if (input.relativePath === "skills/core/alpha-core/SKILL.md") {
+          return {
+            relativePath: input.relativePath,
+            contents: alphaContents,
+            byteLength: alphaContents.length,
+            truncated: false,
+            exists: true,
+          };
+        }
+        return ctx.io.readFile(input);
+      },
+    };
+    ctx.io = dynamicIo;
+
+    await using screen = await renderWorkspace(ctx);
+
+    await expect.element(screen.getByRole("heading", { name: "alpha-core" })).toBeVisible();
+    await expect
+      .element(screen.getByText(/Install dependencies and prepare the workspace/))
+      .toBeVisible();
+
+    const readEl = ctx.container.querySelector<HTMLElement>("[data-skill-read-scroll]")!;
+    await selectSubstring(readEl, "prepare the workspace carefully");
+    await userEvent.click(page.getByRole("button", { name: "Queue note" }));
+    const noteBox = page.getByRole("textbox", { name: "Add an optional note" });
+    await userEvent.type(noteBox, "Shortcut note");
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    const queueKey = skillParamsKey({ environmentId: ENV_ID, skillId: "core:alpha-core" });
+    await vi.waitFor(() => {
+      const queue = ctx.registry.get(skillReviewQueueAtom(queueKey));
+      expect(queue.notes).toHaveLength(1);
+      expect(queue.notes[0]?.note).toBe("Shortcut note");
+    });
+
+    alphaContents = ALPHA_MD.replace(
+      "Install dependencies and prepare the workspace carefully before running.",
+      "Freshly reloaded alpha instructions after refresh.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Refresh skills" }));
+    await expect
+      .element(screen.getByText("Freshly reloaded alpha instructions after refresh."))
+      .toBeVisible();
+
+    await userEvent.click(ctx.container.querySelector('[data-skill-outline-item="section-1"]')!);
+    expect(
+      ctx.container.querySelector('[data-skill-outline-item="section-1"]')?.className,
+    ).toContain("bg-accent");
+    await userEvent.keyboard("j");
+    await expect.element(screen.getByRole("heading", { name: "alpha-core" })).toBeVisible();
+
+    const betaRow = ctx.container.querySelector<HTMLElement>(
+      '[data-skill-row-id="t3-pstack:beta-pstack"]',
+    )!;
+    await act(() => {
+      betaRow.focus();
+    });
+    await userEvent.keyboard("{Enter}");
+    await expect.element(screen.getByRole("heading", { name: "beta-pstack" })).toBeVisible();
+    expect(
+      ctx.container.querySelector('[data-skill-outline-item="section-1"]')?.className ?? "",
+    ).not.toContain("bg-accent");
+
+    await userEvent.keyboard("/");
+    await userEvent.keyboard("gamma{Enter}");
+    await expect.element(screen.getByRole("heading", { name: "gamma-repo" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Test" }));
+    await vi.waitFor(() => {
+      expect(ctx.onOpenNewThread).toHaveBeenCalledWith(
+        { environmentId: ENV_ID, projectId: SCRATCH_PROJECT_ID },
+        { prompt: "/gamma-repo " },
+      );
+    });
+  });
+
+  it("keeps catalog vim paging separate from reader and stays readable on narrow screens and many file tabs", async () => {
+    using ctx = await setup();
+    const extraFiles = Array.from({ length: 19 }, (_, idx) => ({
+      path: `skills/core/alpha-core/references/ref-${idx + 1}.md`,
+      kind: "file" as const,
+    }));
+    const manyItems = Array.from({ length: 24 }, (_, idx) => ({
+      ...ctx.catalog.items[0]!,
+      id: `core:item-${idx}`,
+      name: `item-${idx}`,
+    }));
+    ctx.catalog = { ...ctx.catalog, items: manyItems };
+    ctx.io = {
+      listEntries: async (input) => {
+        if (input.directoryPath === "skills/core/alpha-core/references") {
+          return { entries: extraFiles, truncated: false };
+        }
+        return ctx.io.listEntries(input);
+      },
+      readFile: ctx.io.readFile,
+    };
+
+    ctx.container.style.width = "900px";
+    ctx.container.style.height = "600px";
+    await using screen = await renderWorkspace(ctx);
+
+    await expect.element(screen.getByRole("heading", { name: "item-0" })).toBeVisible();
+    const readEl = ctx.container.querySelector<HTMLElement>("[data-skill-read-scroll]")!;
+    expect(readEl.getBoundingClientRect().top).toBeLessThan(260);
+
+    await userEvent.keyboard("G");
+    await expect.element(screen.getByRole("heading", { name: "item-23" })).toBeVisible();
+    expect(readEl.scrollTop).toBe(0);
+    await userEvent.keyboard("gg");
+    await expect.element(screen.getByRole("heading", { name: "item-0" })).toBeVisible();
+    expect(readEl.scrollTop).toBe(0);
+
+    ctx.container.style.width = "390px";
+    await vi.waitFor(() => {
+      const detail = ctx.container.querySelector<HTMLElement>("[data-skill-detail]")!;
+      expect(detail.getBoundingClientRect().width).toBeGreaterThanOrEqual(380);
+      const article = ctx.container.querySelector<HTMLElement>("[data-skill-citation-source]")!;
+      expect(article.getBoundingClientRect().width).toBeGreaterThan(250);
+      const expandOutline = ctx.container.querySelector<HTMLElement>(
+        'button[aria-label="Expand outline"]',
+      );
+      expect(expandOutline).not.toBeNull();
+      expect(expandOutline!.getBoundingClientRect().left).toBeLessThan(390);
+    });
+  });
+
+  it("reports isLoading while connected environment config is still null", async () => {
+    const emptyRegistry = AtomRegistry.make({
+      initialValues: [Atom.initialValue(serverEnvironment.configValueAtom(ENV_ID), null)],
+    });
+    function Probe() {
+      const catalog = useWebSkillsCatalog(ENV_ID);
+      return <div data-loading={String(catalog.isLoading)} />;
+    }
+    try {
+      await using screen = await render(
+        <RegistryContext.Provider value={emptyRegistry}>
+          <Probe />
+        </RegistryContext.Provider>,
+      );
+      expect(screen.container.querySelector("[data-loading]")?.getAttribute("data-loading")).toBe(
+        "true",
+      );
+    } finally {
+      emptyRegistry.dispose();
+    }
   });
 });

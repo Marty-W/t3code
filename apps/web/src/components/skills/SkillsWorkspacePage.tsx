@@ -28,7 +28,7 @@ import type {
 } from "@t3tools/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { msg, useGT, useMessages } from "gt-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "~/components/chat/composerFocusRedirect";
@@ -39,6 +39,7 @@ import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { m } from "~/i18n/messages";
 import { isEditableFocused } from "~/lib/editableFocus";
+import { observeResize } from "~/lib/observeResize";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { SkillDetailPane, type SkillDetailMode } from "./SkillDetailPane";
@@ -111,6 +112,9 @@ export function SkillsWorkspaceView({
     DEFAULT_SKILL_LIST_FILTER.provider,
   );
   const [mode, setMode] = useState<SkillDetailMode>("read");
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [isNarrow, setIsNarrow] = useState(false);
+  const [narrowPane, setNarrowPane] = useState<"catalog" | "detail">("detail");
 
   const [selection, setSelection] = useState<{
     readonly syncedSearchSkill: string | undefined;
@@ -155,28 +159,57 @@ export function SkillsWorkspaceView({
         skillId: selection.skillId,
         name: selection.skillId,
         catalogItems: filteredItems,
-      }) ??
-      catalog.items.find((item) => item.id === selection.skillId) ??
-      resolveSkillChipTarget({
-        skillId: selection.skillId,
-        name: selection.skillId,
-        catalogItems: catalog.items,
       }))
     : null;
   const selectedSkill = resolvedSelected ?? filteredItems[0] ?? null;
   const activeFilePath =
     resolvedSelected && selectedSkill?.id === resolvedSelected.id ? selection.filePath : null;
 
+  const workspaceContainerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
   const readScrollRef = useRef<HTMLDivElement | null>(null);
+  const activePaneRef = useRef<"catalog" | "read">("catalog");
   const pendingGRef = useRef(false);
 
-  const selectSkill = (item: SkillCatalogItem, initialFile?: string) => {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measures the workspace container via observeResize to switch between two-column and single-pane layouts on narrow viewports.
+  useLayoutEffect(() => {
+    const node = workspaceContainerRef.current;
+    if (!node) return;
+    const measure = () => {
+      const width = node.clientWidth;
+      if (width > 0) {
+        setIsNarrow(width < 768);
+      }
+    };
+    measure();
+    return observeResize(node, measure);
+  }, []);
+
+  const handleRefresh = () => {
+    catalog.refresh();
+    setRefreshNonce((value) => value + 1);
+  };
+
+  const selectSkill = (
+    item: SkillCatalogItem,
+    initialFile?: string,
+    options?: { readonly openDetailOnNarrow?: boolean },
+  ) => {
+    if (!filteredItems.some((entry) => entry.id === item.id)) {
+      setQuery(DEFAULT_SKILL_LIST_FILTER.query);
+      setOrigin(DEFAULT_SKILL_LIST_FILTER.origin);
+      setInvoke(DEFAULT_SKILL_LIST_FILTER.invoke);
+      setChosenProvider(DEFAULT_SKILL_LIST_FILTER.provider);
+    }
     setSelection((current) => ({
       ...current,
       skillId: item.id,
       filePath: initialFile ?? null,
     }));
+    if (options?.openDetailOnNarrow) {
+      setNarrowPane("detail");
+    }
     onNavigateSearch({
       ...(activeEnvironmentId ? { env: activeEnvironmentId } : {}),
       skill: item.id,
@@ -234,6 +267,40 @@ export function SkillsWorkspaceView({
     setMode("read");
   };
 
+  const focusReadPane = () => {
+    activePaneRef.current = "read";
+    if (isNarrow) {
+      setNarrowPane("detail");
+      view.requestAnimationFrame(() => {
+        readScrollRef.current?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    readScrollRef.current?.focus({ preventScroll: true });
+  };
+
+  const handleSearchSubmit = () => {
+    const target = selectedSkill ?? filteredItems[0] ?? null;
+    if (!target) return;
+    if (target.id !== selection.skillId) {
+      selectSkill(target, undefined, { openDetailOnNarrow: true });
+    }
+    focusReadPane();
+  };
+
+  const moveCatalogBy = (delta: number) => {
+    if (filteredItems.length === 0) return;
+    const currentIndex = selectedSkill
+      ? filteredItems.findIndex((item) => item.id === selectedSkill.id)
+      : -1;
+    const nextIndex =
+      currentIndex < 0 ? 0 : Math.max(0, Math.min(filteredItems.length - 1, currentIndex + delta));
+    const nextItem = filteredItems[nextIndex];
+    if (nextItem && nextItem.id !== selectedSkill?.id) {
+      selectSkill(nextItem);
+    }
+  };
+
   const onWorkspaceKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing) return;
     if (isCommandPaletteOpen()) return;
@@ -251,8 +318,10 @@ export function SkillsWorkspaceView({
     }
 
     const readEl = readScrollRef.current;
-    const isReadFocused =
-      readEl !== null && doc.activeElement instanceof Node && readEl.contains(doc.activeElement);
+    const listEl = listScrollRef.current;
+    const isReadActive =
+      activePaneRef.current === "read" ||
+      (readEl !== null && doc.activeElement instanceof Node && readEl.contains(doc.activeElement));
 
     if (event.key === "Escape" && !event.metaKey && !event.ctrlKey && !event.altKey) {
       pendingGRef.current = false;
@@ -263,11 +332,25 @@ export function SkillsWorkspaceView({
 
     if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
       const lower = event.key.toLowerCase();
-      if ((lower === "d" || lower === "u") && readEl) {
+      if (lower === "d" || lower === "u") {
         pendingGRef.current = false;
         event.preventDefault();
-        const delta = Math.max(120, Math.round(readEl.clientHeight / 2));
-        readEl.scrollBy({ top: lower === "d" ? delta : -delta });
+        const direction = lower === "d" ? 1 : -1;
+        if (isReadActive && readEl) {
+          const delta = Math.max(120, Math.round(readEl.clientHeight / 2));
+          readEl.scrollBy({ top: direction * delta });
+          return;
+        }
+        if (listEl) {
+          const halfPagePx = Math.max(120, Math.round(listEl.clientHeight / 2));
+          listEl.scrollBy({ top: direction * halfPagePx });
+          const avgRowHeight =
+            filteredItems.length > 0 ? Math.max(1, listEl.scrollHeight / filteredItems.length) : 64;
+          const rowStep = Math.max(1, Math.floor(halfPagePx / avgRowHeight));
+          moveCatalogBy(direction * rowStep);
+        } else {
+          moveCatalogBy(direction * 5);
+        }
         return;
       }
     }
@@ -280,23 +363,37 @@ export function SkillsWorkspaceView({
     if (event.key === "/") {
       pendingGRef.current = false;
       event.preventDefault();
-      searchInputRef.current?.focus();
-      searchInputRef.current?.select();
+      activePaneRef.current = "catalog";
+      if (isNarrow) {
+        setNarrowPane("catalog");
+        view.requestAnimationFrame(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        });
+      } else {
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
       return;
     }
 
     if (event.key === "Enter") {
       pendingGRef.current = false;
       const targetEl = event.target instanceof Element ? event.target : null;
-      if (
-        targetEl?.closest('button, a[href], [role="tab"], [role="menuitem"]') &&
-        !targetEl.closest("[data-skill-row-id]")
-      ) {
+      const rowEl = targetEl?.closest<HTMLElement>("[data-skill-row-id]") ?? null;
+      if (targetEl?.closest('button, a[href], [role="tab"], [role="menuitem"]') && !rowEl) {
         return;
       }
-      if (selectedSkill && readEl) {
+      const focusedItem = rowEl
+        ? (filteredItems.find((item) => item.id === rowEl.dataset.skillRowId) ?? null)
+        : null;
+      const targetSkill = focusedItem ?? selectedSkill;
+      if (targetSkill) {
         event.preventDefault();
-        readEl.focus({ preventScroll: true });
+        if (focusedItem && focusedItem.id !== selectedSkill?.id) {
+          selectSkill(focusedItem, undefined, { openDetailOnNarrow: true });
+        }
+        focusReadPane();
       }
       return;
     }
@@ -305,7 +402,15 @@ export function SkillsWorkspaceView({
       if (pendingGRef.current) {
         pendingGRef.current = false;
         event.preventDefault();
-        readEl?.scrollTo({ top: 0 });
+        if (isReadActive) {
+          readEl?.scrollTo({ top: 0 });
+        } else {
+          listEl?.scrollTo({ top: 0 });
+          const first = filteredItems[0];
+          if (first && first.id !== selectedSkill?.id) {
+            selectSkill(first);
+          }
+        }
         return;
       }
       pendingGRef.current = true;
@@ -316,9 +421,15 @@ export function SkillsWorkspaceView({
     pendingGRef.current = false;
 
     if (event.key === "G") {
-      if (readEl) {
-        event.preventDefault();
-        readEl.scrollTo({ top: readEl.scrollHeight });
+      event.preventDefault();
+      if (isReadActive) {
+        readEl?.scrollTo({ top: readEl.scrollHeight });
+      } else {
+        const last = filteredItems[filteredItems.length - 1];
+        if (last && last.id !== selectedSkill?.id) {
+          selectSkill(last);
+        }
+        listEl?.scrollTo({ top: listEl.scrollHeight });
       }
       return;
     }
@@ -326,22 +437,11 @@ export function SkillsWorkspaceView({
     if (event.key === "j" || event.key === "k") {
       event.preventDefault();
       const direction = event.key === "j" ? 1 : -1;
-      if (isReadFocused && readEl) {
+      if (isReadActive && readEl) {
         readEl.scrollBy({ top: direction * READ_LINE_SCROLL_PX });
         return;
       }
-      if (filteredItems.length === 0) return;
-      const currentIndex = selectedSkill
-        ? filteredItems.findIndex((item) => item.id === selectedSkill.id)
-        : -1;
-      const nextIndex =
-        currentIndex < 0
-          ? 0
-          : Math.max(0, Math.min(filteredItems.length - 1, currentIndex + direction));
-      const nextItem = filteredItems[nextIndex];
-      if (nextItem && nextItem.id !== selectedSkill?.id) {
-        selectSkill(nextItem);
-      }
+      moveCatalogBy(direction);
       return;
     }
 
@@ -364,13 +464,19 @@ export function SkillsWorkspaceView({
     return () => view.removeEventListener("keydown", listener);
   }, [view]);
 
+  const showDetailOnly = isNarrow && narrowPane === "detail" && selectedSkill !== null;
+  const showCatalogOnly = isNarrow && !showDetailOnly;
+
   return (
     <SidebarInset
       aria-label={gt`Skills workspace`}
       data-skills-workspace=""
       className="h-dvh min-h-0 overflow-hidden"
     >
-      <div className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div
+        ref={workspaceContainerRef}
+        className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden"
+      >
         <SkillsCatalogColumn
           environmentId={activeEnvironmentId}
           connectedEnvironments={connectedEnvironments}
@@ -378,7 +484,7 @@ export function SkillsWorkspaceView({
           items={filteredItems}
           totalCatalogCount={catalog.items.length}
           selectedSkillId={selectedSkill?.id ?? null}
-          onSelectSkill={(item) => selectSkill(item)}
+          onSelectSkill={(item) => selectSkill(item, undefined, { openDetailOnNarrow: true })}
           query={query}
           onQueryChange={setQuery}
           origin={origin}
@@ -393,12 +499,19 @@ export function SkillsWorkspaceView({
           isLoading={catalog.isLoading}
           isRefreshing={catalog.isRefreshing}
           error={catalog.error}
-          onRefresh={catalog.refresh}
+          onRefresh={handleRefresh}
           onResetFilters={handleResetFilters}
           onNewSkill={() => handleNewSkill()}
           canCreateSkill={activeEnvironmentId !== null && activeProjects.length > 0}
           onBack={onBack}
           searchInputRef={searchInputRef}
+          listScrollRef={listScrollRef}
+          onSearchSubmit={handleSearchSubmit}
+          onPaneActivate={() => {
+            activePaneRef.current = "catalog";
+          }}
+          fullWidth={showCatalogOnly}
+          hidden={showDetailOnly}
         />
 
         <SkillDetailPane
@@ -407,16 +520,31 @@ export function SkillsWorkspaceView({
           catalogItems={catalog.items}
           catalogIsLoading={catalog.isLoading}
           catalogError={catalog.error}
-          onRefreshCatalog={catalog.refresh}
+          onRefreshCatalog={handleRefresh}
           projects={catalog.projects}
           initialFilePath={activeFilePath}
           mode={mode}
           onModeChange={handleModeChange}
-          onSelectSkill={selectSkill}
+          onSelectSkill={(item, initialFile) =>
+            selectSkill(item, initialFile, { openDetailOnNarrow: true })
+          }
           onActiveFileChange={handleActiveFileChange}
           onNewSkill={() => handleNewSkill()}
           canCreateSkill={activeEnvironmentId !== null && activeProjects.length > 0}
+          onBack={
+            showDetailOnly
+              ? () => {
+                  activePaneRef.current = "catalog";
+                  setNarrowPane("catalog");
+                }
+              : undefined
+          }
           readScrollRef={readScrollRef}
+          refreshNonce={refreshNonce}
+          onPaneActivate={() => {
+            activePaneRef.current = "read";
+          }}
+          hidden={showCatalogOnly}
           io={io}
           canReadFiles={canReadFiles}
           onOpenNewThread={onOpenNewThread}
