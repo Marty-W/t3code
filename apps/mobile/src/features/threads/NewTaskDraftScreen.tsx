@@ -46,8 +46,8 @@ import {
   resolveEnvironmentMachineKind,
 } from "@t3tools/contracts";
 
+import { skillChipParams } from "@t3tools/client-runtime/skills/params";
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
-import { skillChipParams } from "../skills/skillParams";
 import { composerContextImportsAtom } from "../../state/use-composer-drafts";
 import { abortComposerDraftOperations } from "../../state/composerDraftOperations";
 import { composerContextSendBlockReason } from "../../lib/composerContext";

@@ -1,6 +1,6 @@
 import type { ProjectId } from "@t3tools/contracts";
 import { fileBasename } from "@t3tools/shared/path";
-import type { SkillCatalogProject } from "./skillTypes";
+import type { SkillCatalogProject } from "./skillTypes.ts";
 
 export function isAgentsProject(
   project: Pick<SkillCatalogProject, "title" | "workspaceRoot">,

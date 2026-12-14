@@ -1,6 +1,6 @@
 import type { ProviderInstanceId } from "@t3tools/contracts";
-import { mFallback, msg, type M } from "gt-react-native";
-import type { SkillCatalogItem, SkillCatalogSummary, SkillOrigin } from "./skillTypes";
+import { mFallback, msg, type M } from "gt-i18n";
+import type { SkillCatalogItem, SkillCatalogSummary, SkillOrigin } from "./skillTypes.ts";
 
 export type SkillOriginFilter =
   | "all"
@@ -25,7 +25,7 @@ export const DEFAULT_SKILL_LIST_FILTER: SkillListFilter = {
   provider: "all",
 };
 
-export function matchesSkillOriginFilter(origin: SkillOrigin, filter: SkillOriginFilter): boolean {
+function matchesSkillOriginFilter(origin: SkillOrigin, filter: SkillOriginFilter): boolean {
   return (
     filter === "all" ||
     filter === origin ||

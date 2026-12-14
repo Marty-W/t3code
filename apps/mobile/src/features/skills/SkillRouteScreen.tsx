@@ -5,6 +5,32 @@ import {
   useNavigation,
   type StaticScreenProps,
 } from "@react-navigation/native";
+import {
+  buildSkillTestDraft,
+  normalizeSkillCitedText,
+  pickSkillEditProject,
+  type SkillCitationDraft,
+} from "@t3tools/client-runtime/skills/citation";
+import {
+  resolveSkillChipTarget,
+  resolveSkillLinkTargetPath,
+  resolveSkillMarkdownLink,
+} from "@t3tools/client-runtime/skills/links";
+import {
+  skillChipParams,
+  skillParamsKey,
+  type SkillParams,
+} from "@t3tools/client-runtime/skills/params";
+import {
+  buildSkillIterationPrompt,
+  collectEffectiveSkillQueue,
+} from "@t3tools/client-runtime/skills/tweak";
+import {
+  clearSkillReviewQueue,
+  skillReviewQueueAtom,
+  upsertSkillReviewNote,
+} from "@t3tools/client-runtime/skills/tweak-store";
+import type { SkillCatalogItem } from "@t3tools/client-runtime/skills/types";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthFilesystemReadScope,
@@ -28,6 +54,7 @@ import { useBarOverlap } from "../../components/ui/useBarInset";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { useThreadShells } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentScope } from "../../state/session";
@@ -49,25 +76,6 @@ import { SkillFullTextPane } from "./SkillFullTextPane";
 import { SkillBadges } from "./SkillListRow";
 import { SkillReviewFooter } from "./SkillReviewFooter";
 import { SkillTweakPane } from "./SkillTweakPane";
-import {
-  buildSkillTestDraft,
-  normalizeSkillCitedText,
-  pickSkillEditProject,
-  type SkillCitationDraft,
-} from "./skillCitation";
-import {
-  resolveSkillChipTarget,
-  resolveSkillLinkTargetPath,
-  resolveSkillMarkdownLink,
-} from "./skillLinks";
-import { skillChipParams, skillParamsKey, type SkillParams } from "./skillParams";
-import { buildSkillIterationPrompt, collectEffectiveSkillQueue } from "./skillTweak";
-import {
-  clearSkillReviewQueue,
-  skillReviewQueueAtom,
-  upsertSkillReviewNote,
-} from "./skillTweakStore";
-import type { SkillCatalogItem } from "./skillTypes";
 import { useSkillDocument } from "./useSkillDocument";
 import { useSkillsCatalog } from "./useSkillsCatalog";
 
@@ -248,7 +256,7 @@ function SkillReader({
       notes: effectiveQueue,
     });
     openDraft(owningProject.id, prompt);
-    clearSkillReviewQueue(queueKey);
+    clearSkillReviewQueue(appAtomRegistry, queueKey);
   }
 
   const supportingFiles =
@@ -454,7 +462,7 @@ function SkillReader({
           skill={skill}
           citation={citation}
           onQueueAnnotation={(note) =>
-            upsertSkillReviewNote(queueKey, {
+            upsertSkillReviewNote(appAtomRegistry, queueKey, {
               id: `annotation:${uuidv4()}`,
               source: "annotation",
               file: citation.filePath,

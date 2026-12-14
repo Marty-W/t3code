@@ -801,6 +801,58 @@
     "./pull-request-references": {
       "types": "./src/pullRequestReferences.ts",
       "default": "./src/pullRequestReferences.ts"
+    },
+    "./skills/types": {
+      "types": "./src/skills/skillTypes.ts",
+      "default": "./src/skills/skillTypes.ts"
+    },
+    "./skills/frontmatter": {
+      "types": "./src/skills/skillFrontmatter.ts",
+      "default": "./src/skills/skillFrontmatter.ts"
+    },
+    "./skills/authoring": {
+      "types": "./src/skills/skillAuthoring.ts",
+      "default": "./src/skills/skillAuthoring.ts"
+    },
+    "./skills/citation": {
+      "types": "./src/skills/skillCitation.ts",
+      "default": "./src/skills/skillCitation.ts"
+    },
+    "./skills/diff": {
+      "types": "./src/skills/skillDiff.ts",
+      "default": "./src/skills/skillDiff.ts"
+    },
+    "./skills/links": {
+      "types": "./src/skills/skillLinks.ts",
+      "default": "./src/skills/skillLinks.ts"
+    },
+    "./skills/params": {
+      "types": "./src/skills/skillParams.ts",
+      "default": "./src/skills/skillParams.ts"
+    },
+    "./skills/catalog": {
+      "types": "./src/skills/skillsCatalog.ts",
+      "default": "./src/skills/skillsCatalog.ts"
+    },
+    "./skills/list-state": {
+      "types": "./src/skills/skillsListState.ts",
+      "default": "./src/skills/skillsListState.ts"
+    },
+    "./skills/document": {
+      "types": "./src/skills/skillDocument.ts",
+      "default": "./src/skills/skillDocument.ts"
+    },
+    "./skills/tweak": {
+      "types": "./src/skills/skillTweak.ts",
+      "default": "./src/skills/skillTweak.ts"
+    },
+    "./skills/tweak-store": {
+      "types": "./src/skills/skillTweakStore.ts",
+      "default": "./src/skills/skillTweakStore.ts"
+    },
+    "./skills/thread-drawer": {
+      "types": "./src/skills/threadSkillsDrawer.ts",
+      "default": "./src/skills/threadSkillsDrawer.ts"
     }
   },
   "scripts": {
@@ -824,6 +876,7 @@
     "@t3tools/source-control-definitions": "workspace:*",
     "@types/mdast": "^4.0.4",
     "@zip.js/zip.js": "2.25.0",
+    "diff": "8.0.3",
     "effect": "catalog:",
     "emojibase-data": "18.0.0",
     "gt-i18n": "2.0.0-samsara.15",

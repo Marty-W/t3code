@@ -1,3 +1,9 @@
+import {
+  buildSkillCopyQuote,
+  buildSkillThreadQuote,
+  type SkillCitationDraft,
+} from "@t3tools/client-runtime/skills/citation";
+import type { SkillCatalogItem } from "@t3tools/client-runtime/skills/types";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Platform, ScrollView, TextInput, View } from "react-native";
@@ -8,12 +14,6 @@ import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { Sheet } from "../../components/ui/Sheet";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import {
-  buildSkillCopyQuote,
-  buildSkillThreadQuote,
-  type SkillCitationDraft,
-} from "./skillCitation";
-import type { SkillCatalogItem } from "./skillTypes";
 
 export function SkillCitationSheet(props: {
   readonly skill: SkillCatalogItem;

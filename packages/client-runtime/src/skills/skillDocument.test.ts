@@ -1,7 +1,7 @@
 import { ProjectId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
-import { loadSkillDocument } from "./skillDocument";
-import type { SkillCatalogItem, SkillWorkspaceIo } from "./skillTypes";
+import { loadSkillDocument } from "./skillDocument.ts";
+import type { SkillCatalogItem, SkillWorkspaceIo } from "./skillTypes.ts";
 
 const workspace = {
   projectId: ProjectId.make("agents"),

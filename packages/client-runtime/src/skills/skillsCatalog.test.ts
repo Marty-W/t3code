@@ -1,6 +1,6 @@
 import { ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
-import { parseSkillFrontmatter, utf8ByteLength } from "./skillFrontmatter";
+import { parseSkillFrontmatter, utf8ByteLength } from "./skillFrontmatter.ts";
 import {
   buildSkillDiscoveryTargets,
   buildSkillsCatalog,
@@ -8,8 +8,8 @@ import {
   classifySkillOrigin,
   discoverWorkspaceSkills,
   resolveSkillWorkspace,
-} from "./skillsCatalog";
-import type { SkillWorkspaceIo } from "./skillTypes";
+} from "./skillsCatalog.ts";
+import type { SkillWorkspaceIo } from "./skillTypes.ts";
 
 const agents = {
   id: ProjectId.make("agents"),

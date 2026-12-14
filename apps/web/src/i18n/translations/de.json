@@ -23532,5 +23532,6 @@
   "e532fa4d373a7f47": "Choose passage",
   "88825bfe5dcce905": "Choose a different passage",
   "3601d6c9430b5759": "Choose passage",
-  "12b3f524711d2d6d": "This text appears more than once. Choose the passage you selected."
+  "12b3f524711d2d6d": "This text appears more than once. Choose the passage you selected.",
+  "829caa960a4ac805": ["Auto: ", ["count"], " · Beschreibungen: ", ["bytes"]]
 }

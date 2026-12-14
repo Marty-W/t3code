@@ -1,3 +1,13 @@
+import {
+  SKILL_OVERVIEW_HEADING,
+  type SkillTriggerDraft,
+} from "@t3tools/client-runtime/skills/tweak";
+import {
+  clearSkillReviewQueue,
+  removeSkillReviewNote,
+  setSkillTriggerDraft,
+} from "@t3tools/client-runtime/skills/tweak-store";
+import type { SkillQueuedNote } from "@t3tools/client-runtime/skills/types";
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -7,13 +17,7 @@ import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { IconButton } from "../../components/ui/IconButton";
 import { Sheet } from "../../components/ui/Sheet";
-import { SKILL_OVERVIEW_HEADING, type SkillTriggerDraft } from "./skillTweak";
-import {
-  clearSkillReviewQueue,
-  removeSkillReviewNote,
-  setSkillTriggerDraft,
-} from "./skillTweakStore";
-import type { SkillQueuedNote } from "./skillTypes";
+import { appAtomRegistry } from "../../state/atom-registry";
 
 export function SkillReviewFooter(props: {
   readonly queueKey: string;
@@ -107,8 +111,8 @@ export function SkillReviewFooter(props: {
                     accessibilityLabel={gt`Remove`}
                     onPress={() =>
                       trigger
-                        ? setSkillTriggerDraft(queueKey, null)
-                        : removeSkillReviewNote(queueKey, item.id)
+                        ? setSkillTriggerDraft(appAtomRegistry, queueKey, null)
+                        : removeSkillReviewNote(appAtomRegistry, queueKey, item.id)
                     }
                   />
                 </View>
@@ -117,7 +121,7 @@ export function SkillReviewFooter(props: {
             <Button
               fullWidth
               label={gt`Clear all`}
-              onPress={() => clearSkillReviewQueue(queueKey)}
+              onPress={() => clearSkillReviewQueue(appAtomRegistry, queueKey)}
             />
           </ScrollView>
         </Sheet>

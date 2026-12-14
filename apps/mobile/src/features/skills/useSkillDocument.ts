@@ -1,14 +1,14 @@
+import type { SkillCatalogItem } from "@t3tools/client-runtime/skills/types";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useMemo } from "react";
-import { useSkillDocumentWithIo } from "./skillDocument";
-import type { SkillCatalogItem } from "./skillTypes";
 import { createMobileSkillWorkspaceIo } from "./skillWorkspaceIo";
+import { useSkillDocumentWithIo } from "./useSkillDocumentWithIo";
 
 export {
-  useSkillDocumentWithIo,
-  loadSkillDocument,
   listSkillSupportingFiles,
-} from "./skillDocument";
+  loadSkillDocument,
+  useSkillDocumentWithIo,
+} from "./useSkillDocumentWithIo";
 
 export function useSkillDocument(input: {
   readonly environmentId: EnvironmentId | null;

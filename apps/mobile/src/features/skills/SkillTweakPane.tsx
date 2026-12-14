@@ -1,13 +1,4 @@
-import { useGT } from "gt-react-native";
-import { useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SymbolView } from "../../components/ui/AppSymbol";
-import { AppText as Text } from "../../components/ui/AppText";
-import { Chip } from "../../components/ui/Chip";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
-import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { formatSkillBytes } from "./skillsListState";
+import { formatSkillBytes } from "@t3tools/client-runtime/skills/list-state";
 import {
   buildSkillTextDiff,
   computeSkillTriggerDelta,
@@ -17,12 +8,22 @@ import {
   type SkillMarkdownSection,
   type SkillReviewQueueState,
   type SkillTriggerDraft,
-} from "./skillTweak";
+} from "@t3tools/client-runtime/skills/tweak";
 import {
   removeSkillReviewNote,
   setSkillTriggerDraft,
   upsertSkillReviewNote,
-} from "./skillTweakStore";
+} from "@t3tools/client-runtime/skills/tweak-store";
+import { useGT } from "gt-react-native";
+import { useState } from "react";
+import { Pressable, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { AppText as Text } from "../../components/ui/AppText";
+import { Chip } from "../../components/ui/Chip";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { NativeScrollView } from "../../native/NativeScrollViewMarker";
+import { appAtomRegistry } from "../../state/atom-registry";
 
 export function SkillTweakPane(props: {
   readonly queueKey: string;
@@ -49,7 +50,7 @@ export function SkillTweakPane(props: {
 
   function updateTrigger(next: SkillTriggerDraft) {
     const unchanged = next.description === originalDescription && next.invoke === originalInvoke;
-    setSkillTriggerDraft(queueKey, unchanged ? null : next);
+    setSkillTriggerDraft(appAtomRegistry, queueKey, unchanged ? null : next);
   }
 
   return (
@@ -63,7 +64,10 @@ export function SkillTweakPane(props: {
         <View className="flex-row items-center justify-between gap-2">
           <Text className="shrink text-base font-t3-medium text-foreground">{gt`Trigger & budget`}</Text>
           {delta.changed ? (
-            <Chip label={gt`Reset`} onPress={() => setSkillTriggerDraft(queueKey, null)} />
+            <Chip
+              label={gt`Reset`}
+              onPress={() => setSkillTriggerDraft(appAtomRegistry, queueKey, null)}
+            />
           ) : null}
         </View>
         <TextInput
@@ -100,7 +104,7 @@ export function SkillTweakPane(props: {
             ) : null}
             <Chip
               label={gt`Reset`}
-              onPress={() => removeSkillReviewNote(queueKey, fulltextNote.id)}
+              onPress={() => removeSkillReviewNote(appAtomRegistry, queueKey, fulltextNote.id)}
             />
           </View>
         </View>
@@ -118,10 +122,10 @@ export function SkillTweakPane(props: {
             onChange={(nextText) => {
               const diff = buildSkillTextDiff(activeFilePath, section.body, nextText);
               if (!diff) {
-                removeSkillReviewNote(queueKey, id);
+                removeSkillReviewNote(appAtomRegistry, queueKey, id);
                 return;
               }
-              upsertSkillReviewNote(queueKey, {
+              upsertSkillReviewNote(appAtomRegistry, queueKey, {
                 id,
                 source: "section-tweak",
                 file: activeFilePath,
@@ -131,7 +135,7 @@ export function SkillTweakPane(props: {
                 note: diff,
               });
             }}
-            onReset={() => removeSkillReviewNote(queueKey, id)}
+            onReset={() => removeSkillReviewNote(appAtomRegistry, queueKey, id)}
           />
         );
       })}

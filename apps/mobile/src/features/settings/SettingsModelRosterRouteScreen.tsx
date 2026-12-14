@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation } from "@react-navigation/native";
+import { isAgentsProject } from "@t3tools/client-runtime/skills/authoring";
 import type { EnvironmentId, OrchestrationProjectShell } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { part, plural, useGT, useMessages } from "gt-react-native";
@@ -25,7 +26,6 @@ import {
   setComposerDraftText,
 } from "../../state/use-composer-drafts";
 import { useWorkspaceEnvironments } from "../../state/workspace";
-import { isAgentsProject } from "../skills/skillAuthoring";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";

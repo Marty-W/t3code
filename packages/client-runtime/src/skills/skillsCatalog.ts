@@ -5,8 +5,8 @@ import {
   normalizeProjectPathForDispatch,
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
-import { isAgentsProject } from "./skillAuthoring";
-import { parseSkillFrontmatter, utf8ByteLength } from "./skillFrontmatter";
+import { isAgentsProject } from "./skillAuthoring.ts";
+import { parseSkillFrontmatter, utf8ByteLength } from "./skillFrontmatter.ts";
 import {
   skillOrigins,
   type DiscoveredWorkspaceSkill,
@@ -20,7 +20,7 @@ import {
   type SkillWorkspaceIo,
   type SkillWorkspaceLocation,
   type SkillWorktreeRoot,
-} from "./skillTypes";
+} from "./skillTypes.ts";
 
 interface SkillWorkspaceRoot {
   readonly projectId: ProjectId;

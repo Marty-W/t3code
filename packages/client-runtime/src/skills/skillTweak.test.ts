@@ -1,6 +1,6 @@
+import { AtomRegistry } from "effect/reactivity";
 import { expect, it } from "vite-plus/test";
-import { appAtomRegistry } from "../../state/atom-registry";
-import { skillParamsKey } from "./skillParams";
+import { skillParamsKey } from "./skillParams.ts";
 import {
   buildSkillIterationPrompt,
   buildSkillTextDiff,
@@ -11,7 +11,7 @@ import {
   removeSkillQueuedNote,
   skillFulltextNoteId,
   upsertSkillQueuedNote,
-} from "./skillTweak";
+} from "./skillTweak.ts";
 import {
   clearSkillReviewQueue,
   removeSkillReviewNote,
@@ -19,8 +19,8 @@ import {
   setSkillTriggerDraft,
   skillReviewQueueAtom,
   upsertSkillReviewNote,
-} from "./skillTweakStore";
-import type { SkillQueuedNote } from "./skillTypes";
+} from "./skillTweakStore.ts";
+import type { SkillQueuedNote } from "./skillTypes.ts";
 
 it("keeps fenced examples inside the right section and distinguishes repeated headings", () => {
   const example = [
@@ -208,23 +208,23 @@ it("hands one draft all three kinds of edits and only forks upstream skills", ()
 });
 
 it("shares edits by skill within an environment and clears only the launched queue", () => {
+  const registry = AtomRegistry.make();
   const key = skillParamsKey({ environmentId: "home", skillId: "review" });
   const other = skillParamsKey({ environmentId: "work", skillId: "review" });
-  const read = () => appAtomRegistry.get(skillReviewQueueAtom(key));
+  const read = () => registry.get(skillReviewQueueAtom(key));
   try {
-    setSkillTriggerDraft(key, draft);
-    upsertSkillReviewNote(key, annotation);
-    upsertSkillReviewNote(key, section);
-    upsertSkillReviewNote(other, section);
+    setSkillTriggerDraft(registry, key, draft);
+    upsertSkillReviewNote(registry, key, annotation);
+    upsertSkillReviewNote(registry, key, section);
+    upsertSkillReviewNote(registry, other, section);
     expect(read()).toEqual({ triggerDraft: draft, notes: [annotation, section] });
-    removeSkillReviewNote(key, section.id);
+    removeSkillReviewNote(registry, key, section.id);
     expect(read()).toEqual({ triggerDraft: draft, notes: [annotation] });
-    clearSkillReviewQueue(key);
+    clearSkillReviewQueue(registry, key);
     expect(read()).toEqual({ triggerDraft: null, notes: [] });
-    expect(appAtomRegistry.get(skillReviewQueueAtom(other)).notes).toEqual([section]);
+    expect(registry.get(skillReviewQueueAtom(other)).notes).toEqual([section]);
   } finally {
-    clearSkillReviewQueue(key);
-    clearSkillReviewQueue(other);
+    registry.dispose();
   }
 });
 
@@ -288,19 +288,20 @@ it("diffs full-text section and file edits, composes section drafts into full te
   expect(prompt).toContain("## Full-text edits");
   expect(prompt).toContain("+Include repros.");
 
+  const registry = AtomRegistry.make();
   const key = skillParamsKey({ environmentId: "home", skillId: "fulltext-test" });
   try {
-    setSkillTriggerDraft(key, draft);
-    upsertSkillReviewNote(key, sectionEdit);
-    upsertSkillReviewNote(key, annotation);
-    setSkillFulltextDraft(key, skillMdPath, fullNote, false);
-    const afterBodyEdit = appAtomRegistry.get(skillReviewQueueAtom(key));
+    setSkillTriggerDraft(registry, key, draft);
+    upsertSkillReviewNote(registry, key, sectionEdit);
+    upsertSkillReviewNote(registry, key, annotation);
+    setSkillFulltextDraft(registry, key, skillMdPath, fullNote, false);
+    const afterBodyEdit = registry.get(skillReviewQueueAtom(key));
     expect(afterBodyEdit.triggerDraft).toEqual(draft);
     expect(afterBodyEdit.notes.map((item) => item.source)).toEqual(["annotation", "fulltext-edit"]);
 
-    setSkillFulltextDraft(key, skillMdPath, fullNote, true);
-    expect(appAtomRegistry.get(skillReviewQueueAtom(key)).triggerDraft).toBeNull();
+    setSkillFulltextDraft(registry, key, skillMdPath, fullNote, true);
+    expect(registry.get(skillReviewQueueAtom(key)).triggerDraft).toBeNull();
   } finally {
-    clearSkillReviewQueue(key);
+    registry.dispose();
   }
 });

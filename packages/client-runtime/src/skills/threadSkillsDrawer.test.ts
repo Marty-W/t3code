@@ -4,9 +4,9 @@ import {
   filterSkillFolderDiffFiles,
   pickSkillDiffSource,
   resolveSkillDiffFolder,
-} from "./skillDiff";
-import { buildSkillsCatalog } from "./skillsCatalog";
-import type { SkillCatalogItem, SkillCatalogProvider } from "./skillTypes";
+} from "./skillDiff.ts";
+import { buildSkillsCatalog } from "./skillsCatalog.ts";
+import type { SkillCatalogItem, SkillCatalogProvider } from "./skillTypes.ts";
 import {
   buildNextSkillToolOverrides,
   extractInvokedThreadSkills,
@@ -21,7 +21,7 @@ import {
   pruneConvergedSkillOverrides,
   resolveSkillForThreadWorkspace,
   resolveThreadSkillName,
-} from "./threadSkillsDrawer";
+} from "./threadSkillsDrawer.ts";
 
 const providerId = ProviderInstanceId.make("my-codex");
 const claudeId = ProviderInstanceId.make("claudeAgent");

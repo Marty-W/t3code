@@ -1,8 +1,8 @@
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { createTwoFilesPatch } from "diff";
-import { buildSkillCopyQuote, SKILL_FORK_HINT } from "./skillCitation";
-import { splitSkillFrontmatterRaw, utf8ByteLength } from "./skillFrontmatter";
-import type { SkillCatalogItem, SkillQueuedNote, SkillWorkspaceLocation } from "./skillTypes";
+import { buildSkillCopyQuote, SKILL_FORK_HINT } from "./skillCitation.ts";
+import { splitSkillFrontmatterRaw, utf8ByteLength } from "./skillFrontmatter.ts";
+import type { SkillCatalogItem, SkillQueuedNote, SkillWorkspaceLocation } from "./skillTypes.ts";
 
 export const SKILL_OVERVIEW_HEADING = "Overview";
 
@@ -194,7 +194,7 @@ export function upsertSkillQueuedNote(
   return notes.map((item) => (item.id === next.id ? updated : item));
 }
 
-export function buildTriggerQueuedNote(
+function buildTriggerQueuedNote(
   input: OriginalTrigger & {
     readonly file: string;
     readonly draft: SkillTriggerDraft | null;

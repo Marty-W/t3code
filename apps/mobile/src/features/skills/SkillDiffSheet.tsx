@@ -1,3 +1,5 @@
+import { pickSkillDiffSource, resolveSkillDiffFolder } from "@t3tools/client-runtime/skills/diff";
+import type { SkillQueuedNote, SkillWorkspaceLocation } from "@t3tools/client-runtime/skills/types";
 import type {
   EnvironmentId,
   ReviewDiffFileStat,
@@ -20,8 +22,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsEnvironment } from "../../state/vcs";
 import { PullRequestDiffStats } from "../pull-requests/PullRequestPresentation";
 import { buildReviewParsedDiff, type ReviewGitSectionKind } from "../review/reviewModel";
-import { pickSkillDiffSource, resolveSkillDiffFolder } from "./skillDiff";
-import type { SkillQueuedNote, SkillWorkspaceLocation } from "./skillTypes";
 
 type SkillDiffTab = "draft" | ReviewGitSectionKind;
 

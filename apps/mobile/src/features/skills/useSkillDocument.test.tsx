@@ -1,9 +1,9 @@
+import type { SkillCatalogItem, SkillWorkspaceIo } from "@t3tools/client-runtime/skills/types";
 import { ProjectId } from "@t3tools/contracts";
 import { act, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vite-plus/test";
-import { useSkillDocumentWithIo } from "./skillDocument";
-import type { SkillCatalogItem, SkillWorkspaceIo } from "./skillTypes";
+import { useSkillDocumentWithIo } from "./useSkillDocumentWithIo";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

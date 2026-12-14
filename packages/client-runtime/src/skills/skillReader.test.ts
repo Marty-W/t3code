@@ -7,10 +7,10 @@ import {
   buildSkillThreadQuote,
   normalizeSkillCitedText,
   pickSkillEditProject,
-} from "./skillCitation";
-import { resolveSkillChipTarget, resolveSkillMarkdownLink } from "./skillLinks";
-import { skillChipParams } from "./skillParams";
-import type { SkillCatalogItem } from "./skillTypes";
+} from "./skillCitation.ts";
+import { resolveSkillChipTarget, resolveSkillMarkdownLink } from "./skillLinks.ts";
+import { skillChipParams } from "./skillParams.ts";
+import type { SkillCatalogItem } from "./skillTypes.ts";
 
 const repo = { id: ProjectId.make("app"), title: "App", workspaceRoot: "/app" };
 const agents = { id: ProjectId.make("agents"), title: "Agents", workspaceRoot: "/agents" };

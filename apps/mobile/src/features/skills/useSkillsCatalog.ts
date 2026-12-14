@@ -1,4 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
+import { pickNewSkillProject } from "@t3tools/client-runtime/skills/authoring";
+import {
+  buildSkillDiscoveryTargets,
+  buildSkillsCatalog,
+  discoverWorkspaceSkills,
+} from "@t3tools/client-runtime/skills/catalog";
+import type {
+  DiscoveredWorkspaceSkill,
+  SkillWorktreeRoot,
+} from "@t3tools/client-runtime/skills/types";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type {
@@ -13,13 +23,6 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentProjects } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
 import { environmentSnapshotAtom } from "../../state/shell";
-import {
-  buildSkillDiscoveryTargets,
-  buildSkillsCatalog,
-  discoverWorkspaceSkills,
-} from "./skillsCatalog";
-import { pickNewSkillProject } from "./skillAuthoring";
-import type { DiscoveredWorkspaceSkill, SkillWorktreeRoot } from "./skillTypes";
 import { createMobileSkillWorkspaceIo } from "./skillWorkspaceIo";
 
 const noConfig = Atom.make<ServerConfig | null>(null);

@@ -1,4 +1,4 @@
-import type { SkillCatalogItem, SkillSupportingFile } from "./skillTypes";
+import type { SkillCatalogItem, SkillSupportingFile } from "./skillTypes.ts";
 
 export type SkillLinkResolution =
   | { readonly kind: "supporting-file"; readonly relativePath: string }
@@ -145,10 +145,10 @@ function canonicalName(name: string) {
 }
 
 export function resolveSkillChipTarget(input: {
-  readonly skillId?: string | null;
-  readonly name?: string | null;
-  readonly path?: string | null;
-  readonly preferredProjectId?: string | null;
+  readonly skillId?: string | null | undefined;
+  readonly name?: string | null | undefined;
+  readonly path?: string | null | undefined;
+  readonly preferredProjectId?: string | null | undefined;
   readonly catalogItems: readonly SkillCatalogItem[];
 }): SkillCatalogItem | null {
   const { catalogItems, skillId, preferredProjectId } = input;

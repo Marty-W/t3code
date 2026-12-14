@@ -68,8 +68,8 @@ import {
   ComposerAttachmentThumbnail,
 } from "../../components/ComposerAttachmentStrip";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
+import { skillChipParams } from "@t3tools/client-runtime/skills/params";
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
-import { skillChipParams } from "../skills/skillParams";
 import {
   COMPOSER_BOTTOM_GUTTER,
   COMPOSER_TRANSITION_DURATION_MS,

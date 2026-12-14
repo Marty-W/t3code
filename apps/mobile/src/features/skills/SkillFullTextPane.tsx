@@ -1,3 +1,16 @@
+import {
+  splitSkillFrontmatterRaw,
+  utf8ByteLength,
+} from "@t3tools/client-runtime/skills/frontmatter";
+import { formatSkillBytes } from "@t3tools/client-runtime/skills/list-state";
+import {
+  buildSkillTextDiff,
+  composeSkillFileDraft,
+  normalizeSkillLineEndings,
+  skillFulltextNoteId,
+  type SkillReviewQueueState,
+} from "@t3tools/client-runtime/skills/tweak";
+import { setSkillFulltextDraft } from "@t3tools/client-runtime/skills/tweak-store";
 import { fileBasename } from "@t3tools/shared/path";
 import { useGT } from "gt-react-native";
 import { TextInput, View } from "react-native";
@@ -5,16 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Chip } from "../../components/ui/Chip";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { splitSkillFrontmatterRaw, utf8ByteLength } from "./skillFrontmatter";
-import { formatSkillBytes } from "./skillsListState";
-import {
-  buildSkillTextDiff,
-  composeSkillFileDraft,
-  normalizeSkillLineEndings,
-  skillFulltextNoteId,
-  type SkillReviewQueueState,
-} from "./skillTweak";
-import { setSkillFulltextDraft } from "./skillTweakStore";
+import { appAtomRegistry } from "../../state/atom-registry";
 
 export function SkillFullTextPane(props: {
   readonly queueKey: string;
@@ -46,6 +50,7 @@ export function SkillFullTextPane(props: {
       splitSkillFrontmatterRaw(normalizeSkillLineEndings(nextText)).rawFrontmatter !==
         splitSkillFrontmatterRaw(originalNormalized).rawFrontmatter;
     setSkillFulltextDraft(
+      appAtomRegistry,
       queueKey,
       activeFilePath,
       diff
@@ -82,7 +87,9 @@ export function SkillFullTextPane(props: {
         {changed ? (
           <Chip
             label={gt`Reset`}
-            onPress={() => setSkillFulltextDraft(queueKey, activeFilePath, null, false)}
+            onPress={() =>
+              setSkillFulltextDraft(appAtomRegistry, queueKey, activeFilePath, null, false)
+            }
           />
         ) : null}
       </View>

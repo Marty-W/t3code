@@ -1,4 +1,3 @@
-import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/models";
 import type {
   AgentToolsSkill,
   ProjectId,
@@ -10,11 +9,11 @@ import {
   normalizeProjectPathForComparison,
   normalizeProjectPathForDispatch,
 } from "@t3tools/shared/path";
-import { mergeQuotedTextIntoDraft } from "../issues/issueCitation";
-import { buildSkillCopyQuote } from "./skillCitation";
-import { canonicalSkillName, resolveSkillWorkspace } from "./skillsCatalog";
-import { DEFAULT_SKILL_LIST_FILTER, filterSkillsCatalog } from "./skillsListState";
-import type { SkillCatalogItem, SkillCatalogProvider } from "./skillTypes";
+import type { ThreadStructureTurnItem } from "../state/models.ts";
+import { buildSkillCopyQuote, mergeSkillDraftText } from "./skillCitation.ts";
+import { canonicalSkillName, resolveSkillWorkspace } from "./skillsCatalog.ts";
+import { DEFAULT_SKILL_LIST_FILTER, filterSkillsCatalog } from "./skillsListState.ts";
+import type { SkillCatalogItem, SkillCatalogProvider } from "./skillTypes.ts";
 
 export interface PendingSkillOverride {
   readonly skillName: string;
@@ -404,6 +403,6 @@ export function formatWholeSkillReference(
 }
 
 export function insertDrawerSnippetIntoDraft(existing: string, snippet: string) {
-  if (!snippet.startsWith("$")) return mergeQuotedTextIntoDraft(existing, snippet);
+  if (!snippet.startsWith("$")) return mergeSkillDraftText(existing, snippet);
   return `${existing}${existing && !/\s$/.test(existing) ? " " : ""}${snippet}`;
 }

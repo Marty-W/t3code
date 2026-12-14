@@ -1,9 +1,9 @@
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { ParsedSkillFrontmatter } from "./skillTypes";
+import type { ParsedSkillFrontmatter } from "./skillTypes.ts";
 
-export type { ParsedSkillFrontmatter } from "./skillTypes";
+export type { ParsedSkillFrontmatter } from "./skillTypes.ts";
 
 const decodeHeader = Schema.decodeUnknownOption(
   fromYaml(Schema.Record(Schema.String, Schema.Unknown)),
