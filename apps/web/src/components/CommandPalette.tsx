@@ -64,6 +64,7 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   AppWindowIcon,
   ArrowLeftIcon,
+  BookOpenIcon,
   BotIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
@@ -2063,6 +2064,17 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:skills",
+    searchTerms: ["skills", "skill", "prompts", "agents", "t3-pstack", "openbot", "catalog"],
+    title: gt`Open skills`,
+    icon: <BookOpenIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/skills" });
+    },
+  });
 
   actionItems.push({
     kind: "action",

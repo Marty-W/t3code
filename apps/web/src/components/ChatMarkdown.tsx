@@ -292,6 +292,8 @@ interface ChatMarkdownProps {
   /** The change request's repository, when it can differ from the checkout at `cwd`. */
   sourceControlMediaRepository?: string | undefined;
   headingLevelOffset?: number | undefined;
+  /** Intercepts link clicks before default file-link and browser handling. */
+  resolveCustomLink?: ((href: string) => (() => void) | null) | undefined;
 }
 
 export interface ChatMarkdownContextReference {
@@ -622,6 +624,7 @@ function useChatMarkdownState(
     onImageExpand,
     renderContextReference,
     headingLevelOffset = 0,
+    resolveCustomLink,
     sourceControlMedia = false,
     sourceControlMediaRepository,
   }: ChatMarkdownProps,
@@ -1204,6 +1207,7 @@ function useChatMarkdownState(
     sourceControlMediaRepository,
     renderContextReference,
     headingLevelOffset,
+    resolveCustomLink,
     imageBaseDir,
     workspaceMutationId,
     inlineCodeFileLinkMetaByText,
@@ -1453,6 +1457,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       updateThreadPullRequestLink,
       fileLinkChip,
       renderContextReference,
+      resolveCustomLink,
     } = use(ChatMarkdownRendererContext);
     const text = use(ChatMarkdownTextContext);
     const citation = href ? parseAssistantCitationHref(href) : null;
@@ -1500,6 +1505,24 @@ const CHAT_MARKDOWN_COMPONENTS = {
         >
           <MarkdownLinkContext value>{children}</MarkdownLinkContext>
         </Link>
+      );
+    }
+    const customLinkClick = href ? resolveCustomLink?.(href) : null;
+    if (customLinkClick) {
+      return (
+        <a
+          {...props}
+          href={href}
+          onClick={(event) => {
+            props.onClick?.(event);
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            event.stopPropagation();
+            customLinkClick();
+          }}
+        >
+          <MarkdownLinkContext value>{children}</MarkdownLinkContext>
+        </a>
       );
     }
     const normalizedHref = href ? normalizeMarkdownLinkHrefKey(href) : "";
