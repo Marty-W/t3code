@@ -6,7 +6,12 @@ import type {
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
 import type { ProjectDirectoryEntry } from "./projectDirectoryState";
-import { isActiveSpec, normalizedIssueKey, type SpecEntry } from "./specCatalogState";
+import {
+  filterSpecEntries,
+  isActiveSpec,
+  normalizedIssueKey,
+  type SpecEntry,
+} from "./specCatalogState";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 
 export const STALE_SPEC_THRESHOLD_DAYS = 21;
@@ -30,6 +35,7 @@ export interface SortTriageBacklogItem {
 
 export interface SortQuietProjectItem {
   readonly project: EnvironmentProject;
+  readonly openSpecCount: number;
   readonly lastActivityAtMs: number;
   readonly inactiveDays: number;
 }
@@ -40,6 +46,61 @@ export interface SortHygieneState {
   readonly triageBacklogs: ReadonlyArray<SortTriageBacklogItem>;
   readonly quietProjects: ReadonlyArray<SortQuietProjectItem>;
   readonly totalCount: number;
+}
+
+export type SortBucketId = Exclude<keyof SortHygieneState, "totalCount">;
+export type SortCollapsedBuckets = Readonly<Record<SortBucketId, boolean>>;
+
+export function toggleSortBucket(collapsed: SortCollapsedBuckets, id: SortBucketId) {
+  return { ...collapsed, [id]: !collapsed[id] };
+}
+
+export function triageProjectFilter(item: SortTriageBacklogItem) {
+  if (item.project === null || item.project.isScratch) return null;
+  const projectIds = new Set(item.issues.map((issue) => issue.projectId));
+  if (projectIds.size > 1) return null;
+  const [singleProjectId] = projectIds;
+  return {
+    environmentId: item.environmentId,
+    projectId: singleProjectId ?? item.projectId,
+  };
+}
+
+export function filterSortHygiene(state: SortHygieneState, search: string): SortHygieneState {
+  const query = search.trim().toLowerCase();
+  if (!query) return state;
+  const matches = (value: string) => value.toLowerCase().includes(query);
+  const matchesProject = (project: EnvironmentProject) =>
+    matches(project.title) ||
+    matches(project.workspaceRoot) ||
+    project.trackedFolders?.some(({ name, path }) => matches(name) || matches(path));
+  const specs = (entries: readonly SpecEntry[]) =>
+    filterSpecEntries(entries, { status: "all", projectKey: null, query });
+  const triageBacklogs: SortTriageBacklogItem[] = [];
+  for (const item of state.triageBacklogs) {
+    if (matches(item.projectTitle)) {
+      triageBacklogs.push(item);
+      continue;
+    }
+    const matchedIssues = item.issues.filter(
+      (issue) => matches(issue.displayKey) || matches(issue.title),
+    );
+    if (matchedIssues.length > 0) {
+      triageBacklogs.push({ ...item, count: matchedIssues.length, issues: matchedIssues });
+    }
+  }
+  return {
+    totalCount: state.totalCount,
+    mismatches: state.mismatches.filter(
+      ({ project, openSpecs, unsettledThreads }) =>
+        matchesProject(project) ||
+        specs(openSpecs).length > 0 ||
+        unsettledThreads.some((thread) => matches(thread.title)),
+    ),
+    staleSpecs: specs(state.staleSpecs),
+    triageBacklogs,
+    quietProjects: state.quietProjects.filter(({ project }) => matchesProject(project)),
+  };
 }
 
 function triageBacklogsFor(
@@ -176,6 +237,7 @@ export function deriveSortHygiene({
     ) {
       quietProjects.push({
         project,
+        openSpecCount: openByProject.get(key)?.length ?? 0,
         lastActivityAtMs: latestActivityAtMs,
         inactiveDays: Math.floor((nowMs - latestActivityAtMs) / DAY_MS),
       });

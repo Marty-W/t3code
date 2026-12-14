@@ -3,7 +3,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { buildProjectDirectory } from "./projectDirectoryState";
 import { makeIssue, makeProject } from "./projectTestFixtures";
-import { deriveSortHygiene } from "./sortHygieneState";
+import {
+  deriveSortHygiene,
+  filterSortHygiene,
+  toggleSortBucket,
+  triageProjectFilter,
+} from "./sortHygieneState";
 import { collectSpecEntries } from "./specCatalogState";
 import { makeThreadShellFixture } from "../../test-fixtures";
 
@@ -93,7 +98,12 @@ describe("Sort hygiene", () => {
     });
     expect(state.staleSpecs.map(({ entry }) => entry.key)).toEqual(["VIB-2", "VIB-3"]);
     expect(state.quietProjects).toEqual([
-      { project: old, lastActivityAtMs: Date.parse(old.updatedAt), inactiveDays: 30 },
+      {
+        project: old,
+        openSpecCount: 0,
+        lastActivityAtMs: Date.parse(old.updatedAt),
+        inactiveDays: 30,
+      },
     ]);
     expect(state.totalCount).toBe(3);
   });
@@ -131,5 +141,127 @@ describe("Sort hygiene", () => {
       { project: null, count: 1, issues: [other] },
     ]);
     expect(state.totalCount).toBe(3);
+  });
+
+  it("counts all four buckets and drops each resolved row from the live total", () => {
+    const archived = makeProject("API", { archivedAt, updatedAt: "2026-02-25" });
+    const quiet = makeProject("Quiet");
+    const recent = makeIssue("API-1", { updatedAt: "2026-02-25" });
+    const stale = makeIssue("API-2", {
+      projectId: quiet.id,
+      projectTitle: quiet.title,
+      scope: "Quiet",
+    });
+    const triage = makeIssue("API-3", { labels: [], state: { name: "Triage", category: "open" } });
+    const snapshot = (projects: (typeof archived)[], openIssues: (typeof recent)[]) =>
+      deriveSortHygiene({
+        directory: buildProjectDirectory(projects, []),
+        specs: collectSpecEntries(openIssues, projects),
+        openIssues,
+        nowMs,
+      });
+    const initial = snapshot([archived, quiet], [recent, stale, triage]);
+    expect(initial).toMatchObject({
+      mismatches: [{ project: archived }],
+      staleSpecs: [{ entry: stale }],
+      triageBacklogs: [{ count: 1 }],
+      quietProjects: [{ project: quiet, openSpecCount: 1 }],
+      totalCount: 4,
+    });
+    const issues = [
+      recent,
+      { ...stale, state: { name: "Parked", category: "open" } as const },
+      triage,
+    ];
+    expect(snapshot([archived, quiet], issues)).toMatchObject({ staleSpecs: [], totalCount: 3 });
+    const active = { ...archived, archivedAt: null };
+    expect(snapshot([active, quiet], issues)).toMatchObject({ mismatches: [], totalCount: 2 });
+    const projects = [active, { ...quiet, archivedAt }];
+    expect(snapshot(projects, issues)).toMatchObject({ quietProjects: [], totalCount: 1 });
+    expect(snapshot(projects, [recent])).toMatchObject({ triageBacklogs: [], totalCount: 0 });
+  });
+
+  it("searches inside grouped items without changing the badge or the project action targets", () => {
+    const projects = [makeProject("API", { archivedAt }), makeProject("Docs")];
+    const plan = makeIssue("API-1");
+    const triage = makeIssue("API-2", {
+      labels: [],
+      title: "Missing page",
+      state: { name: "Triage", category: "open" },
+    });
+    const state = deriveSortHygiene({
+      directory: buildProjectDirectory(projects, []),
+      specs: collectSpecEntries([plan], projects),
+      openIssues: [plan, triage],
+      nowMs,
+    });
+    expect(filterSortHygiene(state, " api-1 ")).toMatchObject({
+      mismatches: [{ openSpecs: [{ entry: plan }] }],
+      staleSpecs: [{ entry: plan }],
+      triageBacklogs: [],
+      quietProjects: [],
+      totalCount: 4,
+    });
+    expect(filterSortHygiene(state, "missing")).toMatchObject({
+      mismatches: [],
+      staleSpecs: [],
+      triageBacklogs: [{ issues: [triage] }],
+      quietProjects: [],
+      totalCount: 4,
+    });
+    expect(filterSortHygiene(state, "/src/docs").quietProjects).toHaveLength(1);
+  });
+
+  it("keeps collapsed buckets independent when another bucket is reopened", () => {
+    const expanded = {
+      mismatches: false,
+      staleSpecs: false,
+      triageBacklogs: false,
+      quietProjects: false,
+    };
+    const both = toggleSortBucket(toggleSortBucket(expanded, "mismatches"), "quietProjects");
+    expect(both).toEqual({ ...expanded, mismatches: true, quietProjects: true });
+    expect(toggleSortBucket(both, "mismatches")).toEqual({ ...expanded, quietProjects: true });
+  });
+
+  it("targets a single bound project for Issues, clears the project filter for multi-scope or unowned backlogs, and narrows search matches", () => {
+    const sibling = makeProject("API", { archivedAt });
+    const mother = makeProject("App", {
+      trackedFolders: [{ name: sibling.title, path: sibling.workspaceRoot }],
+    });
+    const directory = buildProjectDirectory([sibling, mother], []);
+    const issue = makeIssue("API-1", { state: { name: "Triage", category: "open" } });
+    const direct = {
+      ...issue,
+      key: "APP-1",
+      displayKey: "APP-1",
+      title: "Plan APP-1",
+      projectId: mother.id,
+      projectTitle: mother.title,
+    };
+    const scratchIssue = makeIssue("VIB-9", {
+      scope: "ALL",
+      projectId: ProjectId.make("scratch"),
+      projectTitle: "No project",
+      state: { name: "Triage", category: "open" },
+    });
+    const derive = (openIssues: (typeof issue)[]) =>
+      deriveSortHygiene({ directory, specs: [], openIssues, nowMs });
+    const promoted = derive([issue]).triageBacklogs[0]!;
+    expect(promoted.project).toBe(mother);
+    expect(triageProjectFilter(promoted)).toEqual({
+      environmentId: sibling.environmentId,
+      projectId: sibling.id,
+    });
+    const combined = derive([issue, direct]);
+    expect(triageProjectFilter(combined.triageBacklogs[0]!)).toBeNull();
+    const narrowed = filterSortHygiene(combined, "API-1").triageBacklogs[0]!;
+    expect(narrowed.issues).toEqual([issue]);
+    expect(triageProjectFilter(narrowed)).toEqual({
+      environmentId: sibling.environmentId,
+      projectId: sibling.id,
+    });
+    const unowned = derive([scratchIssue]).triageBacklogs[0]!;
+    expect(triageProjectFilter(unowned)).toBeNull();
   });
 });

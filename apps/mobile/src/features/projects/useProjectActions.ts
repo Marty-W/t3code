@@ -65,12 +65,18 @@ export function useOrganizeProjects(allMembers: readonly EnvironmentProject[]) {
   return { organize, isOrganizing };
 }
 
-export function useProjectActions(project: EnvironmentProject) {
-  const gt = useGT();
+export function useProjectOrganization(project: EnvironmentProject) {
   const canOperate = useEnvironmentScope(project.environmentId, AuthOrchestrationOperateScope);
   const serverConfig = useEnvironmentServerConfig(project.environmentId);
-  const { organize, isOrganizing } = useOrganizeProjects([project]);
-  if (!canOperate || !serverConfig?.environment.capabilities.projectOrganization) return [];
+  const actions = useOrganizeProjects([project]);
+  return canOperate && serverConfig?.environment.capabilities.projectOrganization ? actions : null;
+}
+
+export function useProjectActions(project: EnvironmentProject) {
+  const gt = useGT();
+  const organization = useProjectOrganization(project);
+  if (!organization) return [];
+  const { organize, isOrganizing } = organization;
   const pinned = project.pinnedAt != null;
   const archived = project.archivedAt != null;
   return [

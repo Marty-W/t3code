@@ -1,5 +1,6 @@
 import { Atom } from "effect/reactivity";
 import type { SpecStatusFilter } from "./specCatalogState";
+import type { SortCollapsedBuckets } from "./sortHygieneState";
 import { environmentProjects } from "../../state/projects";
 import { environmentThreadShells } from "../../state/threads";
 import { buildProjectDirectory, type ProjectDirectoryFilter } from "./projectDirectoryState";
@@ -15,7 +16,12 @@ export const projectDirectoryFilterAtom = Atom.make<ProjectDirectoryFilter>("act
 export const projectsArchivedExpandedAtom = Atom.make(false).pipe(Atom.keepAlive);
 export const specStatusFilterAtom = Atom.make<SpecStatusFilter>("active").pipe(Atom.keepAlive);
 export const specProjectFilterAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive);
-export const sortBadgeCountAtom = Atom.make(0).pipe(Atom.keepAlive);
+export const sortCollapsedBucketsAtom = Atom.make<SortCollapsedBuckets>({
+  mismatches: false,
+  staleSpecs: false,
+  triageBacklogs: false,
+  quietProjects: false,
+}).pipe(Atom.keepAlive);
 
 export const projectDirectoryAtom = Atom.make((get) =>
   buildProjectDirectory(

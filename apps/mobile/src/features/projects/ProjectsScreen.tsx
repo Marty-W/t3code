@@ -22,13 +22,14 @@ import {
 import { filterProjectDirectory, type ProjectDirectoryEntry } from "./projectDirectoryState";
 import { ProjectListRow } from "./ProjectListRow";
 import { SpecsSegment } from "./SpecsSegment";
+import { SortSegment } from "./SortSegment";
+import { useSortHygiene } from "./useSortHygiene";
 import { isSelectedProjectRow, projectParamsKey } from "./projectParams";
 import {
   projectDirectoryAtom,
   projectDirectoryFilterAtom,
   projectsArchivedExpandedAtom,
   projectsHubSegmentAtom,
-  sortBadgeCountAtom,
 } from "./projectsHubStore";
 
 interface ProjectsScreenProps {
@@ -43,7 +44,8 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
   const top = useContentTopInset();
   const bottom = Math.max(useContentBottomInset(), useWorkspaceTabControls()!.bottomClearance);
   const [segment, setSegment] = useAtom(projectsHubSegmentAtom);
-  const badge = useAtomValue(sortBadgeCountAtom);
+  const hygiene = useSortHygiene();
+  const badge = hygiene.totalCount;
   const labels = {
     projects: gt`Projects`,
     specs: gt({ context: "project planning documents" })`Specs`,
@@ -54,8 +56,8 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
     setSegment(next);
     if (
       props.sidebar &&
-      ((props.selectedProjectKey && next !== "projects") ||
-        (props.selectedSpecKey && next !== "specs"))
+      ((props.selectedProjectKey && next === "specs") ||
+        (props.selectedSpecKey && next === "projects"))
     ) {
       resetAndroidWorkspace(navigation);
     }
@@ -105,13 +107,7 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
           bottom={bottom}
         />
       ) : (
-        <NativeScrollView contentContainerStyle={{ paddingBottom: bottom }}>
-          <EmptyState
-            variant="plain"
-            title={labels[segment]}
-            detail={gt`Projects that need attention will appear here.`}
-          />
-        </NativeScrollView>
+        <SortSegment {...props} bottom={bottom} state={hygiene} />
       )}
     </View>
   );

@@ -58,7 +58,13 @@ import {
 import { isSelectedIssueRow, issueParamsKey } from "./issueParams";
 import { IssueListRow } from "./IssueListRow";
 import type { PullRequestFilterMenu } from "../pull-requests/PullRequestListFilters";
-import { issueListFiltersAtom, issueProjectFilterAtom, issueSearchQuery } from "./issueListFilters";
+import {
+  issueInvolvementAtom,
+  issueListFiltersAtom,
+  issueListStateAtom,
+  issueProjectFilterAtom,
+  issueSearchQuery,
+} from "./issueListFilters";
 import { issueViewMatches, type IssueSavedViewScope } from "./issueSavedViews";
 import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -141,8 +147,8 @@ export function IssuesScreen(
   });
   const debouncedQuery = useDebouncedValue(issueSearchQuery(tab.query), 300);
   const query = tab.searchMode === "resting" ? "" : debouncedQuery;
-  const [state, setState] = useState<IssueListState>("open");
-  const [involvement, setInvolvement] = useState<IssueInvolvement>("all");
+  const [state, setState] = useAtom(issueListStateAtom);
+  const [involvement, setInvolvement] = useAtom(issueInvolvementAtom);
   const [project, setProject] = useAtom(issueProjectFilterAtom);
   const navigation = useNavigation();
   const [{ labels, assignee }, setFilters] = useAtom(issueListFiltersAtom);

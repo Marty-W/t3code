@@ -28,7 +28,10 @@ export function useProjectBriefAndIterate(
   const selectDetail = useSelectWorkspaceDetail();
   const [submitting, setSubmitting] = useState(false);
 
-  async function briefAndIterate() {
+  async function briefAndIterate(overrides?: {
+    readonly openSpecCount?: number | null;
+    readonly triageCount?: number | null;
+  }) {
     if (submitting) return;
     if (!readEnvironmentScope(project.environmentId, AuthOrchestrationOperateScope)) {
       Dialog.alert(
@@ -38,6 +41,7 @@ export function useProjectBriefAndIterate(
       return;
     }
     const message = buildProjectBriefingMessage({
+      ...overrides,
       project,
       serverConfig: projectDefaults.serverConfig,
       workspaceMode: projectDefaults.defaultWorkspaceMode,
