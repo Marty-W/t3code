@@ -42,6 +42,7 @@ import {
   type SkillsCatalogViewData,
   type SkillsWorkspaceSearch,
 } from "./SkillsWorkspacePage";
+import { resolveSkillActiveAbsolutePath } from "./skillNvimOpen";
 import { useWebSkillsCatalog } from "./useWebSkillsCatalog";
 
 const ENV_ID = EnvironmentId.make("env-1");
@@ -1052,5 +1053,101 @@ describe("SkillsWorkspacePage", () => {
     await userEvent.keyboard("o");
     expect(unavailableCtx.onOpenInNvim).not.toHaveBeenCalled();
     await expect.element(page.getByText("Could not open in nvim")).toBeVisible();
+  });
+
+  it("preserves frontmatter+body sync, equal-length draft renders, in-flight submission edits, per-skill submitting state, Edit j guard, and directory SKILL.md paths", async () => {
+    using ctx = await setup();
+    const metaDirSkill = {
+      ...ctx.catalog.items[0]!,
+      workspace: null,
+      rawPath: "/opt/Some skills/example #1",
+    };
+    expect(resolveSkillActiveAbsolutePath(metaDirSkill, null)).toBe(
+      "/opt/Some skills/example #1/SKILL.md",
+    );
+
+    let resolveAlpha!: () => void;
+    ctx.onOpenNewThread.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveAlpha = resolve;
+        }),
+    );
+
+    await using screen = await renderWorkspace(ctx);
+    await expect.element(screen.getByRole("heading", { name: "alpha-core" })).toBeVisible();
+    await userEvent.click(ctx.container.querySelector('[data-skill-mode="edit"]')!);
+    await vi.waitFor(() => {
+      expect(
+        ctx.container
+          .querySelector("diffs-container")
+          ?.shadowRoot?.querySelector('[data-content][contenteditable="true"]'),
+      ).not.toBeNull();
+    });
+
+    const shadow = () => ctx.container.querySelector("diffs-container")!.shadowRoot!;
+    await userEvent.click(shadow().querySelector<HTMLElement>('[data-line="2"]')!);
+    await userEvent.keyboard("X");
+    await userEvent.click(ctx.container.querySelector('[data-skill-trigger-invoke="typed"]')!);
+    await userEvent.keyboard("j");
+    await expect.element(screen.getByRole("heading", { name: "alpha-core" })).toBeVisible();
+
+    await userEvent.click(shadow().querySelector<HTMLElement>('[data-line="6"]')!);
+    await userEvent.keyboard("{End}{Backspace}X");
+    const alphaKey = skillParamsKey({ environmentId: ENV_ID, skillId: "core:alpha-core" });
+    await vi.waitFor(() => {
+      const q = ctx.registry.get(skillReviewQueueAtom(alphaKey));
+      expect(q.triggerDraft?.invoke).toBe("typed");
+      expect(q.notes.some((n) => n.source === "fulltext-edit" && n.note.includes("CorX"))).toBe(
+        true,
+      );
+    });
+
+    await userEvent.click(screen.getByRole("tab", { name: "references/guide.md" }));
+    await vi.waitFor(() => {
+      expect(ctx.container.querySelector("[data-skill-file-header]")?.textContent).toContain(
+        "guide.md",
+      );
+    });
+    await userEvent.click(screen.getByRole("tab", { name: "SKILL.md" }));
+    await vi.waitFor(() => {
+      expect(shadow().querySelector('[data-line="6"]')?.textContent).toContain("CorX");
+    });
+
+    await userEvent.click(
+      ctx.container.querySelector('[data-skill-row-id="t3-pstack:beta-pstack"]')!,
+    );
+    await expect.element(screen.getByRole("heading", { name: "beta-pstack" })).toBeVisible();
+    await vi.waitFor(() => {
+      expect(ctx.container.querySelector('[data-skill-trigger-invoke="auto"]')).not.toBeNull();
+    });
+    await userEvent.click(ctx.container.querySelector('[data-skill-trigger-invoke="auto"]')!);
+    await userEvent.click(ctx.container.querySelector('[data-skill-row-id="core:alpha-core"]')!);
+    await expect.element(screen.getByRole("heading", { name: "alpha-core" })).toBeVisible();
+    await vi.waitFor(() => {
+      expect(shadow().querySelector('[data-content][contenteditable="true"]')).not.toBeNull();
+    });
+
+    await userEvent.click(ctx.container.querySelector("[data-skill-iterate-button]")!);
+    await userEvent.click(shadow().querySelector<HTMLElement>('[data-line="6"]')!);
+    await userEvent.keyboard(" UNSENT");
+
+    await userEvent.click(
+      ctx.container.querySelector('[data-skill-row-id="t3-pstack:beta-pstack"]')!,
+    );
+    await expect.element(screen.getByRole("heading", { name: "beta-pstack" })).toBeVisible();
+    const betaIterate = ctx.container.querySelector<HTMLButtonElement>(
+      "[data-skill-iterate-button]",
+    )!;
+    expect(betaIterate.disabled).toBe(false);
+    expect(betaIterate.textContent).toContain("Iterate in T3");
+
+    resolveAlpha();
+    await vi.waitFor(() => {
+      const q = ctx.registry.get(skillReviewQueueAtom(alphaKey));
+      expect(q.triggerDraft).toBeNull();
+      expect(q.notes).toHaveLength(1);
+      expect(q.notes[0]?.note).toContain("UNSENT");
+    });
   });
 });

@@ -1,10 +1,11 @@
-import { RegistryContext } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { buildSkillIterationPrompt } from "@t3tools/client-runtime/skills/tweak";
 import {
   clearSkillReviewQueue,
   removeSkillReviewNote,
   setSkillTriggerDraft,
+  skillReviewQueueAtom,
 } from "@t3tools/client-runtime/skills/tweak-store";
 import type {
   SkillCatalogItem,
@@ -13,6 +14,7 @@ import type {
 } from "@t3tools/client-runtime/skills/types";
 import type { EnvironmentId, ScopedProjectRef } from "@t3tools/contracts";
 import { fileBasename } from "@t3tools/shared/path";
+import { Atom } from "effect/reactivity";
 import { msg, part, plural, useGT } from "gt-react";
 import {
   ChevronDownIcon,
@@ -28,6 +30,21 @@ import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { toastManager } from "~/components/ui/toast";
 import { m } from "~/i18n/messages";
+
+const submittingSkillQueueKeysAtom = Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(
+  Atom.keepAlive,
+);
+
+function sameQueuedNote(left: SkillQueuedNote, right: SkillQueuedNote): boolean {
+  return (
+    left.id === right.id &&
+    left.source === right.source &&
+    left.file === right.file &&
+    left.note === right.note &&
+    left.quote === right.quote &&
+    left.editedText === right.editedText
+  );
+}
 
 export function SkillReviewQueueFooter({
   environmentId,
@@ -52,7 +69,8 @@ export function SkillReviewQueueFooter({
   const gt = useGT();
   const registry = useContext(RegistryContext);
   const [expanded, setExpanded] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const submittingKeys = useAtomValue(submittingSkillQueueKeysAtom);
+  const submitting = submittingKeys.has(queueKey);
   const count = notes.length;
   const workspace = skill.workspace;
   const canIterate =
@@ -73,20 +91,32 @@ export function SkillReviewQueueFooter({
 
   const handleIterate = async () => {
     if (!canIterate || !environmentId || !editProject || !workspace) return;
+    const submittedQueue = registry.get(skillReviewQueueAtom(queueKey));
+    const submittedTrigger = submittedQueue.triggerDraft;
+    const submittedNotes = new Map(submittedQueue.notes.map((entry) => [entry.id, entry]));
     const prompt = buildSkillIterationPrompt({
       skill,
       skillMdPath: workspace.skillMdPath,
       projectWorkspaceRoot: editProject.workspaceRoot,
       notes,
     });
-    setSubmitting(true);
+    registry.update(submittingSkillQueueKeysAtom, (current) => {
+      const next = new Set(current);
+      next.add(queueKey);
+      return next;
+    });
     const outcome = await onOpenNewThread(scopeProjectRef(environmentId, editProject.id), {
       prompt,
     }).then(
       () => ({ ok: true as const }),
       (error: unknown) => ({ ok: false as const, error }),
     );
-    setSubmitting(false);
+    registry.update(submittingSkillQueueKeysAtom, (current) => {
+      if (!current.has(queueKey)) return current;
+      const next = new Set(current);
+      next.delete(queueKey);
+      return next;
+    });
     if (!outcome.ok) {
       toastManager.add({
         type: "error",
@@ -95,7 +125,21 @@ export function SkillReviewQueueFooter({
       });
       return;
     }
-    clearSkillReviewQueue(registry, queueKey);
+    const latestQueue = registry.get(skillReviewQueueAtom(queueKey));
+    if (
+      submittedTrigger &&
+      latestQueue.triggerDraft &&
+      latestQueue.triggerDraft.description === submittedTrigger.description &&
+      latestQueue.triggerDraft.invoke === submittedTrigger.invoke
+    ) {
+      setSkillTriggerDraft(registry, queueKey, null);
+    }
+    for (const [id, submittedNote] of submittedNotes) {
+      const latestNote = latestQueue.notes.find((entry) => entry.id === id);
+      if (latestNote && sameQueuedNote(latestNote, submittedNote)) {
+        removeSkillReviewNote(registry, queueKey, id);
+      }
+    }
   };
 
   const iterateButton = (

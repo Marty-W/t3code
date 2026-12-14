@@ -847,6 +847,7 @@ export function SkillDetailPane({
           })
         ) : (
           <SkillReviewQueueFooter
+            key={queueKey}
             environmentId={environmentId}
             skill={skill}
             queueKey={queueKey}

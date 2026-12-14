@@ -3,6 +3,7 @@ import type { FileContents } from "@pierre/diffs";
 import { Editor, type EditorFactory } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
 import {
+  parseSkillFrontmatter,
   splitSkillFrontmatterRaw,
   utf8ByteLength,
 } from "@t3tools/client-runtime/skills/frontmatter";
@@ -27,6 +28,7 @@ import { RotateCcwIcon, SquareArrowOutUpRightIcon } from "lucide-react";
 import { useContext, useState } from "react";
 
 import { DiffWorkerPoolProvider } from "~/components/DiffWorkerPoolProvider";
+import { projectFileCacheKey } from "~/components/files/fileContentRevision";
 import { useEditableAfterHighlight } from "~/components/files/useEditableAfterHighlight";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -39,12 +41,44 @@ import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 const createEditor: EditorFactory<undefined, undefined> = (editorType, options, editStateKey) =>
   new Editor(editorType, options, editStateKey);
 
-function fileOf(path: string, contents: string, revision: number): FileContents {
+function fileOf(cwd: string, path: string, contents: string): FileContents {
   return {
     name: path,
     contents,
-    cacheKey: `skill-edit:${path}:${revision}:${contents.length}`,
+    cacheKey: `skill-edit:${projectFileCacheKey(cwd, path, contents)}`,
   };
+}
+
+function yamlScalar(value: string): string {
+  return value.length === 0 || /[:#[\]{}&*!|>'"%@`\n]|^\s|\s$/.test(value)
+    ? JSON.stringify(value)
+    : value;
+}
+
+function patchFrontmatterField(
+  markdown: string,
+  field: "description" | "disable-model-invocation",
+  value: string | boolean,
+): string {
+  const { rawFrontmatter, rawBody } = splitSkillFrontmatterRaw(markdown);
+  if (!rawFrontmatter) return markdown;
+  const formatted = typeof value === "boolean" ? String(value) : yamlScalar(value);
+  const lines = rawFrontmatter.split("\n");
+  const pattern = new RegExp(`^${field}:[ \\t]*`);
+  const index = lines.findIndex((line, i) => i > 0 && pattern.test(line));
+  if (index >= 0) {
+    let end = index + 1;
+    while (end < lines.length - 1 && /^[ \t]+\S/.test(lines[end] ?? "")) {
+      end += 1;
+    }
+    lines.splice(index, end - index, `${field}: ${formatted}`);
+  } else {
+    const closeIndex = lines.findLastIndex((line) => /^---[ \t]*$/.test(line));
+    if (closeIndex > 0) {
+      lines.splice(closeIndex, 0, `${field}: ${formatted}`);
+    }
+  }
+  return `${lines.join("\n")}${rawBody}`;
 }
 
 function formatSignedBytes(delta: number): string {
@@ -54,11 +88,13 @@ function formatSignedBytes(delta: number): string {
 }
 
 function SkillCodeEditorSurface({
+  cwd,
   filePath,
   composedDraft,
   truncated,
   onEditContents,
 }: {
+  readonly cwd: string;
   readonly filePath: string;
   readonly composedDraft: string;
   readonly truncated: boolean;
@@ -68,15 +104,12 @@ function SkillCodeEditorSurface({
   const diffThemeName = useDiffThemeName(resolvedTheme);
   const normalizedComposed = normalizeSkillLineEndings(composedDraft);
 
-  const [revision, setRevision] = useState(0);
-  const [shown, setShown] = useState(() => fileOf(filePath, normalizedComposed, 0));
+  const [shown, setShown] = useState(() => fileOf(cwd, filePath, normalizedComposed));
   const [lastSyncedDraft, setLastSyncedDraft] = useState(normalizedComposed);
 
   if (normalizedComposed !== lastSyncedDraft) {
-    const nextRevision = revision + 1;
-    setRevision(nextRevision);
     setLastSyncedDraft(normalizedComposed);
-    setShown(fileOf(filePath, normalizedComposed, nextRevision));
+    setShown(fileOf(cwd, filePath, normalizedComposed));
   }
 
   const { ready: editable, onPostRender } = useEditableAfterHighlight(shown);
@@ -145,15 +178,28 @@ export function SkillEditPane({
   const normalizedDraft = normalizeSkillLineEndings(composedDraft);
   const fulltextChanged = normalizedDraft !== normalizedOriginal;
 
+  const parsedDraft = isSkillMd ? parseSkillFrontmatter(normalizedDraft) : null;
   const frontmatterEditedInText =
     isSkillMd &&
     fulltextChanged &&
     splitSkillFrontmatterRaw(normalizedDraft).rawFrontmatter !==
       splitSkillFrontmatterRaw(normalizedOriginal).rawFrontmatter;
+  const rawDescriptionChanged =
+    frontmatterEditedInText &&
+    parsedDraft !== null &&
+    parsedDraft.description !== originalDescription;
+  const rawInvokeChanged =
+    frontmatterEditedInText && parsedDraft !== null && parsedDraft.invoke !== originalInvoke;
 
-  const triggerDraft: SkillTriggerDraft = queue.triggerDraft ?? {
-    description: originalDescription,
-    invoke: originalInvoke,
+  const triggerDraft: SkillTriggerDraft = {
+    description:
+      queue.triggerDraft && queue.triggerDraft.description !== originalDescription
+        ? queue.triggerDraft.description
+        : (parsedDraft?.description ?? originalDescription),
+    invoke:
+      queue.triggerDraft && queue.triggerDraft.invoke !== originalInvoke
+        ? queue.triggerDraft.invoke
+        : (parsedDraft?.invoke ?? originalInvoke),
   };
   const triggerDelta = computeSkillTriggerDelta({
     originalDescription,
@@ -167,17 +213,8 @@ export function SkillEditPane({
   const fileDraftBytes = utf8ByteLength(normalizedDraft);
   const fileByteDelta = fileDraftBytes - fileOriginalBytes;
 
-  const updateTrigger = (next: SkillTriggerDraft) => {
-    const unchanged = next.description === originalDescription && next.invoke === originalInvoke;
-    setSkillTriggerDraft(registry, queueKey, unchanged ? null : next);
-  };
-
-  const handleEditContents = (nextText: string) => {
+  const persistFulltext = (nextText: string) => {
     const diff = buildSkillTextDiff(state.activeFilePath, state.contents, nextText);
-    const frontmatterChanged =
-      isSkillMd &&
-      splitSkillFrontmatterRaw(normalizeSkillLineEndings(nextText)).rawFrontmatter !==
-        splitSkillFrontmatterRaw(normalizedOriginal).rawFrontmatter;
     setSkillFulltextDraft(
       registry,
       queueKey,
@@ -191,7 +228,66 @@ export function SkillEditPane({
             note: diff,
           }
         : null,
-      frontmatterChanged,
+      false,
+    );
+  };
+
+  const updateTrigger = (next: SkillTriggerDraft) => {
+    let updatedRawText = normalizedDraft;
+    let patchedRaw = false;
+    let nextQueueDescription = next.description;
+    let nextQueueInvoke = next.invoke;
+
+    if (rawDescriptionChanged && next.description !== parsedDraft.description) {
+      updatedRawText = patchFrontmatterField(updatedRawText, "description", next.description);
+      patchedRaw = true;
+      nextQueueDescription = originalDescription;
+    } else if (rawDescriptionChanged) {
+      nextQueueDescription = originalDescription;
+    }
+
+    if (rawInvokeChanged && next.invoke !== parsedDraft.invoke) {
+      updatedRawText = patchFrontmatterField(
+        updatedRawText,
+        "disable-model-invocation",
+        next.invoke === "typed",
+      );
+      patchedRaw = true;
+      nextQueueInvoke = originalInvoke;
+    } else if (rawInvokeChanged) {
+      nextQueueInvoke = originalInvoke;
+    }
+
+    if (patchedRaw) {
+      persistFulltext(updatedRawText);
+    }
+
+    const unchanged =
+      nextQueueDescription === originalDescription && nextQueueInvoke === originalInvoke;
+    setSkillTriggerDraft(
+      registry,
+      queueKey,
+      unchanged ? null : { description: nextQueueDescription, invoke: nextQueueInvoke },
+    );
+  };
+
+  const handleEditContents = (nextText: string) => {
+    const nextNormalized = normalizeSkillLineEndings(nextText);
+    persistFulltext(nextText);
+    if (!isSkillMd || !queue.triggerDraft || !parsedDraft) return;
+    const nextParsed = parseSkillFrontmatter(nextNormalized);
+    const descriptionChangedInRaw = nextParsed.description !== parsedDraft.description;
+    const invokeChangedInRaw = nextParsed.invoke !== parsedDraft.invoke;
+    if (!descriptionChangedInRaw && !invokeChangedInRaw) return;
+    const nextDescription = descriptionChangedInRaw
+      ? originalDescription
+      : queue.triggerDraft.description;
+    const nextInvoke = invokeChangedInRaw ? originalInvoke : queue.triggerDraft.invoke;
+    const unchanged = nextDescription === originalDescription && nextInvoke === originalInvoke;
+    setSkillTriggerDraft(
+      registry,
+      queueKey,
+      unchanged ? null : { description: nextDescription, invoke: nextInvoke },
     );
   };
 
@@ -330,6 +426,7 @@ export function SkillEditPane({
         <DiffWorkerPoolProvider>
           <SkillCodeEditorSurface
             key={`${skill.id}:${state.activeFilePath}`}
+            cwd={skill.workspace?.cwd ?? ""}
             filePath={state.activeFilePath}
             composedDraft={composedDraft}
             truncated={state.truncated}

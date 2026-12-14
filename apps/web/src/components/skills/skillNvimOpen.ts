@@ -15,7 +15,10 @@ export function resolveSkillActiveAbsolutePath(
     const relative = activeFilePath.replace(/^[\\/]+/, "");
     return `${base}/${relative}`;
   }
-  return skill.rawPath;
+  const raw = skill.rawPath.trim();
+  if (!raw) return "";
+  if (/(?:^|[\\/])[^\\/]+\.md$/i.test(raw)) return raw;
+  return `${raw.replace(/[\\/]+$/, "")}/SKILL.md`;
 }
 
 export function buildSkillNvimUrl(

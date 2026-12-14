@@ -347,9 +347,11 @@ export function SkillsWorkspaceView({
         pendingGRef.current = false;
         event.preventDefault();
         const direction = lower === "d" ? 1 : -1;
-        if (isReadActive && readEl) {
-          const delta = Math.max(120, Math.round(readEl.clientHeight / 2));
-          readEl.scrollBy({ top: direction * delta });
+        if (isReadActive) {
+          if (readEl) {
+            const delta = Math.max(120, Math.round(readEl.clientHeight / 2));
+            readEl.scrollBy({ top: direction * delta });
+          }
           return;
         }
         if (listEl) {
@@ -448,8 +450,8 @@ export function SkillsWorkspaceView({
     if (event.key === "j" || event.key === "k") {
       event.preventDefault();
       const direction = event.key === "j" ? 1 : -1;
-      if (isReadActive && readEl) {
-        readEl.scrollBy({ top: direction * READ_LINE_SCROLL_PX });
+      if (isReadActive) {
+        readEl?.scrollBy({ top: direction * READ_LINE_SCROLL_PX });
         return;
       }
       moveCatalogBy(direction);
