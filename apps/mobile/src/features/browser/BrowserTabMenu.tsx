@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts";
 import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
 import { msg, useGT, useMessages } from "gt-react-native";
+import { Platform } from "react-native";
 
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
@@ -95,10 +96,15 @@ export function BrowserTabMenu({
     attributes: { destructive: true, disabled: !canClose },
   };
   const deviceUrl = tunnelOff ? null : loopbackUrlForDevice(browserTabUrl(tab));
+  const openDevice = () => {
+    if (deviceUrl) openLocalPreview({ environmentId, threadId: tab.threadId }, deviceUrl);
+  };
+  const shortcut = deviceUrl && streaming && Platform.OS === "android";
   // The device preview has its own webview and tunnel, so it doesn't wait for the stream.
-  const openOnDevice: MenuAction[] = deviceUrl
-    ? [{ id: "open-on-device", title: gt`Open on this device`, image: "iphone" }]
-    : [];
+  const openOnDevice: MenuAction[] =
+    deviceUrl && !shortcut
+      ? [{ id: "open-on-device", title: gt`Open on this device`, image: "iphone" }]
+      : [];
   const actions: MenuAction[] = [
     ...openOnDevice,
     ...(onPaste
@@ -162,9 +168,7 @@ export function BrowserTabMenu({
       });
       return;
     }
-    if (id === "open-on-device" && deviceUrl) {
-      return openLocalPreview({ environmentId, threadId: tab.threadId }, deviceUrl);
-    }
+    if (id === "open-on-device") return openDevice();
     if (id === "paste") return onPaste?.();
     if (id === "release-control") return onReleaseControl?.();
     if (id === "hard-reload") return void run({ hardReload: true });
@@ -190,17 +194,26 @@ export function BrowserTabMenu({
   };
 
   return (
-    <Menu
-      // Remount when streaming changes, so an open menu never keeps offering
-      // the other state's actions.
-      key={streaming ? "streaming" : "idle"}
-      accessible
-      accessibilityLabel={gt`Browser tab options`}
-      accessibilityRole="button"
-      actions={streaming ? actions : [...openOnDevice, closeAction]}
-      onPressAction={({ nativeEvent }) => onAction(nativeEvent.event)}
-    >
-      <ControlPill icon="ellipsis" accessibilityLabel={gt`Browser tab options`} />
-    </Menu>
+    <>
+      {shortcut ? (
+        <ControlPill
+          icon="iphone"
+          accessibilityLabel={gt`Open on this device`}
+          onPress={openDevice}
+        />
+      ) : null}
+      <Menu
+        // Remount when streaming changes, so an open menu never keeps offering
+        // the other state's actions.
+        key={streaming ? "streaming" : "idle"}
+        accessible
+        accessibilityLabel={gt`Browser tab options`}
+        accessibilityRole="button"
+        actions={streaming ? actions : [...openOnDevice, closeAction]}
+        onPressAction={({ nativeEvent }) => onAction(nativeEvent.event)}
+      >
+        <ControlPill icon="ellipsis" accessibilityLabel={gt`Browser tab options`} />
+      </Menu>
+    </>
   );
 }

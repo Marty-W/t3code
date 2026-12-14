@@ -12556,6 +12556,17 @@
       "t": "s"
     }
   },
+  "6884fa78df89d717": "Nie udało się dodać adnotacji do tej strony",
+  "9f26258fac71c2f3": "Nie udało się przechwycić zaznaczenia",
+  "f5b3a60c2e7e32ec": "Rysuj na stronie",
+  "4c185d85747320a4": "Dotknij elementu lub przeciągnij, aby zaznaczyć obszar",
+  "e55e993c46080291": "Dodaj adnotację",
+  "31b2ff2fd55d999b": "Zaznacz",
+  "20bb61f0eb6d4b4e": "Zaznacz element nadrzędny",
+  "0a0b956b006ab3a2": "Zaznacz element podrzędny",
+  "8cf734ae98a20618": "Dodano do wersji roboczej",
+  "99ed207ce6a3c996": "Nie udało się dodać adnotacji do wersji roboczej",
+  "232dc0f8100109e8": "Dodaj do wersji roboczej",
   "bb42e5259b4a0da4": "Pomaga zespołowi T3 Code naprawiać problemy z połączeniami. Ślady zawierają czasy, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji, nigdy Twoje wątki, prompty ani kod. Możesz to zmienić w Ustawienia > O T3 Code > Diagnostyka.",
   "53d86c6c1d6bd54c": "Dodaj go tylko wtedy, gdy komputer pokazuje ten kod.",
   "ed5a32eddd489a9d": "Oczekiwanie na połączenie komputera",

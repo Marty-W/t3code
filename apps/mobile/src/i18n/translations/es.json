@@ -11554,6 +11554,17 @@
       "t": "s"
     }
   },
+  "6884fa78df89d717": "No se pudo anotar en esta página",
+  "9f26258fac71c2f3": "No se pudo capturar la selección",
+  "f5b3a60c2e7e32ec": "Dibuja en la página",
+  "4c185d85747320a4": "Toca un elemento o arrastra para dibujar un recuadro",
+  "e55e993c46080291": "Anotar",
+  "31b2ff2fd55d999b": "Seleccionar",
+  "20bb61f0eb6d4b4e": "Seleccionar elemento padre",
+  "0a0b956b006ab3a2": "Seleccionar elemento hijo",
+  "8cf734ae98a20618": "Se añadió al borrador",
+  "99ed207ce6a3c996": "No se pudo añadir la anotación al borrador",
+  "232dc0f8100109e8": "Añadir al borrador",
   "bb42e5259b4a0da4": "Ayuda al equipo de T3 Code a solucionar problemas de conexión. Las trazas incluyen tiempos, tipos de error, un ID de esta sesión de la app y la versión de la app, nunca tus hilos, prompts ni código. Puedes cambiarlo en Ajustes > Acerca de T3 Code > Diagnóstico.",
   "53d86c6c1d6bd54c": "Añádelo solo si el equipo muestra este código.",
   "ed5a32eddd489a9d": "Esperando a que el equipo se conecte",

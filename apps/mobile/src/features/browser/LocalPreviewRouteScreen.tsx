@@ -16,9 +16,11 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { BrowserChrome } from "./BrowserBar";
 import { localPreviewUrlForDevice } from "./browserTabs";
 import { TunnelWebView, type TunnelNavigation, type TunnelWebViewRef } from "./TunnelWebView";
+import { usePreviewAnnotation } from "./usePreviewAnnotation";
 
 type LocalPreviewRouteScreenProps = StaticScreenProps<{
   readonly environmentId: string;
+  readonly threadId?: string;
   readonly url: string;
 }>;
 
@@ -26,7 +28,9 @@ export function LocalPreviewRouteScreen({ route }: LocalPreviewRouteScreenProps)
   const navigation = useNavigation();
   return (
     <LocalPreviewScreen
+      key={JSON.stringify(route.params)}
       environmentId={EnvironmentId.make(route.params.environmentId)}
+      threadId={route.params.threadId}
       url={route.params.url}
       onClose={() => navigation.goBack()}
     />
@@ -39,6 +43,7 @@ export function LocalPreviewRouteScreen({ route }: LocalPreviewRouteScreenProps)
  */
 export function LocalPreviewScreen(props: {
   readonly environmentId: EnvironmentId;
+  readonly threadId?: string;
   readonly url: string;
   readonly onClose: () => void;
   readonly onMaximize?: (url: string) => void;
@@ -61,6 +66,13 @@ export function LocalPreviewScreen(props: {
   const [unsupported, setUnsupported] = useState<string | null>(null);
   // After a failed load the webview reports no URL, so the address stays on the one asked for.
   const current = (!failed && page?.url) || requested;
+  const annotation = usePreviewAnnotation(
+    webView,
+    page,
+    props.threadId && !failed && !tunnelOff && unsupported === null
+      ? `${environmentId}:${props.threadId}`
+      : null,
+  );
 
   const open = (value: string) => {
     const normalized = normalizedOrNull(value);
@@ -90,7 +102,7 @@ export function LocalPreviewScreen(props: {
       <BrowserChrome
         scrollsUnderBar
         inPane={onMaximize !== undefined}
-        holdExpanded={failed}
+        holdExpanded={failed || annotation.active}
         bar={{
           url: current,
           editable: true,
@@ -101,6 +113,7 @@ export function LocalPreviewScreen(props: {
           onSubmit: open,
           onMaximize: onMaximize ? () => onMaximize(current) : undefined,
           pageColor,
+          trailing: annotation.toggle,
         }}
       >
         {({ topInset, onScrollDirection }) => (
@@ -113,12 +126,15 @@ export function LocalPreviewScreen(props: {
               url={initialUrl}
               topInset={topInset}
               onNavigationChange={(next) => {
+                if (next.loading || next.url !== page?.url) annotation.cancel();
                 if (next.loading) setFailed(false);
                 setPage(next);
               }}
               onScrollDirection={onScrollDirection}
+              onAnnotationChange={annotation.onChange}
               onAccess={(available) => setDisconnected(!available)}
               onLoadError={(failure) => {
+                annotation.cancel();
                 if (failure.unsupported) return setUnsupported(failure.description);
                 // A link to another port fails with that port's address, not the one typed earlier.
                 if (failure.url) setRequested(failure.url);
@@ -129,6 +145,7 @@ export function LocalPreviewScreen(props: {
                 setFailed(true);
               }}
             />
+            {annotation.toolbar}
             {tunnelOff ? (
               <View
                 className="absolute inset-0 items-center justify-center"

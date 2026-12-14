@@ -11601,6 +11601,17 @@
       "t": "s"
     }
   },
+  "6884fa78df89d717": "Impossible d’annoter cette page",
+  "9f26258fac71c2f3": "Impossible de capturer cette sélection",
+  "f5b3a60c2e7e32ec": "Dessinez sur la page",
+  "4c185d85747320a4": "Touchez un élément ou tracez un cadre",
+  "e55e993c46080291": "Annoter",
+  "31b2ff2fd55d999b": "Sélectionner",
+  "20bb61f0eb6d4b4e": "Sélectionner l’élément parent",
+  "0a0b956b006ab3a2": "Sélectionner l’élément enfant",
+  "8cf734ae98a20618": "Ajout au brouillon effectué",
+  "99ed207ce6a3c996": "Impossible d’ajouter l’annotation au brouillon",
+  "232dc0f8100109e8": "Ajouter au brouillon",
   "bb42e5259b4a0da4": "Aide l’équipe T3 Code à résoudre les problèmes de connexion. Les traces contiennent des durées, des types d’erreur, un identifiant de cette session de l’app et la version de l’app, jamais vos fils, prompts ni votre code. Modifiable dans Réglages > À propos de T3 Code > Diagnostic.",
   "53d86c6c1d6bd54c": "Ajoutez-la uniquement si la machine affiche ce code.",
   "ed5a32eddd489a9d": "En attente de la connexion de la machine",

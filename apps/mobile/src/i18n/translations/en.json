@@ -11344,6 +11344,17 @@
       "t": "s"
     }
   },
+  "6884fa78df89d717": "Could not annotate this page",
+  "9f26258fac71c2f3": "Could not capture this selection",
+  "f5b3a60c2e7e32ec": "Draw on the page",
+  "4c185d85747320a4": "Tap an element or drag a box",
+  "e55e993c46080291": "Annotate",
+  "31b2ff2fd55d999b": "Select",
+  "20bb61f0eb6d4b4e": "Select parent",
+  "0a0b956b006ab3a2": "Select child",
+  "8cf734ae98a20618": "Added to draft",
+  "99ed207ce6a3c996": "Could not add annotation to draft",
+  "232dc0f8100109e8": "Add to draft",
   "bb42e5259b4a0da4": "Helps the T3 Code team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About T3 Code > Diagnostics.",
   "53d86c6c1d6bd54c": "Add it only if the machine shows this code.",
   "ed5a32eddd489a9d": "Waiting for the machine to connect",
