@@ -13452,5 +13452,6 @@
   "This file has full-text edits queued.": "이 파일에 대기 중인 전체 텍스트 편집이 있습니다.",
   "Open Full text": "전체 텍스트 열기",
   "Invoked in this thread": "이 스레드에서 호출됨",
-  "No skills invoked in this thread yet.": "이 스레드에서 아직 호출된 스킬이 없습니다."
+  "No skills invoked in this thread yet.": "이 스레드에서 아직 호출된 스킬이 없습니다.",
+  "Draft": "초안"
 }

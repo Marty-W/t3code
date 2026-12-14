@@ -14338,5 +14338,6 @@
   "This file has full-text edits queued.": "Des modifications du texte intégral sont en attente pour ce fichier.",
   "Open Full text": "Ouvrir le texte intégral",
   "Invoked in this thread": "Invoquées dans ce fil",
-  "No skills invoked in this thread yet.": "Aucune skill invoquée dans ce fil pour le moment."
+  "No skills invoked in this thread yet.": "Aucune skill invoquée dans ce fil pour le moment.",
+  "Draft": "Brouillon"
 }

@@ -21,7 +21,9 @@ import { vcsEnvironment } from "../../state/vcs";
 import { PullRequestDiffStats } from "../pull-requests/PullRequestPresentation";
 import { buildReviewParsedDiff, type ReviewGitSectionKind } from "../review/reviewModel";
 import { pickSkillDiffSource, resolveSkillDiffFolder } from "./skillDiff";
-import type { SkillWorkspaceLocation } from "./skillTypes";
+import type { SkillQueuedNote, SkillWorkspaceLocation } from "./skillTypes";
+
+type SkillDiffTab = "draft" | ReviewGitSectionKind;
 
 function useDiffSource(environmentId: EnvironmentId, cwd: string, kind: ReviewGitSectionKind) {
   const messages = useMessages();
@@ -47,6 +49,7 @@ function useDiffSource(environmentId: EnvironmentId, cwd: string, kind: ReviewGi
 export function SkillDiffSheet(props: {
   readonly environmentId: EnvironmentId;
   readonly workspace: SkillWorkspaceLocation;
+  readonly draftNotes?: readonly SkillQueuedNote[];
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -55,11 +58,24 @@ export function SkillDiffSheet(props: {
     environmentId,
     workspace: { cwd, relativeDir },
   } = props;
-  const vcsStatus = useEnvironmentQuery(vcsEnvironment.status({ environmentId, input: { cwd } }));
+  const draftDiffs = (props.draftNotes ?? []).filter(
+    (item) =>
+      item.source === "fulltext-edit" ||
+      item.source === "trigger-edit" ||
+      (item.source === "section-tweak" && item.editedText !== undefined),
+  );
+  const hasDraft = draftDiffs.length > 0;
+  const vcsStatus = useEnvironmentQuery(
+    vcsEnvironment.status({
+      environmentId,
+      input: { cwd, includeRemote: false, omitWorkingTreeFiles: true },
+    }),
+  );
   const working = useDiffSource(environmentId, cwd, "working-tree");
   const branch = useDiffSource(environmentId, cwd, "branch-range");
-  const [chosenKind, setKind] = useState<ReviewGitSectionKind | null>(null);
+  const [chosenKind, setKind] = useState<SkillDiffTab | null>(null);
   const [path, setPath] = useState<string | null>(null);
+  const showingDraft = hasDraft && (chosenKind === "draft" || chosenKind === null);
   const preferred = chosenKind === "branch-range" ? branch : working;
   const sources =
     chosenKind === null && !working.preview.isPending ? [working, branch] : [preferred];
@@ -75,7 +91,19 @@ export function SkillDiffSheet(props: {
     preferred;
   const files = match?.files ?? [];
   const selected = files.find((file) => file.path === path) ?? files[0];
-  const loading = (preview.isPending || vcsStatus.isPending) && !selected;
+  const waitingForRepoRoot = vcsStatus.data === null && vcsStatus.error === null;
+  const loading = (preview.isPending || waitingForRepoRoot) && !selected;
+  const activeTab: SkillDiffTab = showingDraft ? "draft" : kind;
+  const options: ReadonlyArray<{ readonly value: SkillDiffTab; readonly label: string }> = hasDraft
+    ? [
+        { value: "draft", label: gt`Draft` },
+        { value: "working-tree", label: gt`Working tree` },
+        { value: "branch-range", label: gt`Branch changes` },
+      ]
+    : [
+        { value: "working-tree", label: gt`Working tree` },
+        { value: "branch-range", label: gt`Branch changes` },
+      ];
 
   return (
     <Sheet title={gt`Skill diff`} onClose={props.onClose}>
@@ -83,19 +111,31 @@ export function SkillDiffSheet(props: {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: 16, paddingBottom: bottom, gap: 12 }}
       >
-        <SegmentedControl<ReviewGitSectionKind>
+        <SegmentedControl<SkillDiffTab>
           role="tab"
-          selected={kind}
+          selected={activeTab}
           onSelect={(value) => {
             setKind(value);
             setPath(null);
           }}
-          options={[
-            { value: "working-tree", label: gt`Working tree` },
-            { value: "branch-range", label: gt`Branch changes` },
-          ]}
+          options={options}
         />
-        {preview.error ? (
+        {showingDraft ? (
+          <View className="gap-4">
+            {draftDiffs.map((item) => (
+              <View key={item.id} className="gap-2 rounded-2xl bg-grouped-card p-3">
+                <Text
+                  className="font-mono text-xs font-t3-medium text-foreground-muted"
+                  numberOfLines={1}
+                  ellipsizeMode="middle"
+                >
+                  {item.heading ? `${item.file} · ${item.heading}` : item.file}
+                </Text>
+                <UnifiedDiffLines text={item.note} />
+              </View>
+            ))}
+          </View>
+        ) : preview.error ? (
           <>
             <Text className="text-danger-foreground">{preview.error}</Text>
             <Button size="compact" label={gt`Retry`} onPress={preview.refresh} />
@@ -245,10 +285,37 @@ function SkillFilePatch(props: {
   );
 }
 
+function UnifiedDiffLines(props: { readonly text: string }) {
+  return (
+    <View className="gap-0.5">
+      {groupPatchLines(props.text.split("\n")).map(({ start, prefix, lines }) => (
+        <Text
+          key={start}
+          className={cn(
+            "font-mono text-xs leading-5",
+            prefix === "+"
+              ? "text-adaptive-emerald-600-400"
+              : prefix === "-"
+                ? "text-danger-foreground"
+                : prefix === "@"
+                  ? "text-foreground-muted"
+                  : "text-foreground",
+          )}
+        >
+          {lines.join("\n")}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 function groupPatchLines(lines: readonly string[]) {
   const groups: { start: number; prefix: string; lines: string[] }[] = [];
   for (const [start, line] of lines.entries()) {
-    const prefix = line.charAt(0);
+    const prefix =
+      line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@")
+        ? "@"
+        : line.charAt(0);
     const last = groups.at(-1);
     if (last?.prefix === prefix) last.lines.push(line);
     else groups.push({ start, prefix, lines: [line] });

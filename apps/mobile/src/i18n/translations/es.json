@@ -14300,5 +14300,6 @@
   "This file has full-text edits queued.": "Este archivo tiene ediciones de texto completo en cola.",
   "Open Full text": "Abrir texto completo",
   "Invoked in this thread": "Invocados en este hilo",
-  "No skills invoked in this thread yet.": "Aún no se ha invocado ninguna skill en este hilo."
+  "No skills invoked in this thread yet.": "Aún no se ha invocado ninguna skill en este hilo.",
+  "Draft": "Borrador"
 }

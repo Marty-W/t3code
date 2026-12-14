@@ -13531,5 +13531,6 @@
   "This file has full-text edits queued.": "このファイルには全文編集がキューに入っています。",
   "Open Full text": "全文を開く",
   "Invoked in this thread": "このスレッドで呼び出されたスキル",
-  "No skills invoked in this thread yet.": "このスレッドではまだスキルが呼び出されていません。"
+  "No skills invoked in this thread yet.": "このスレッドではまだスキルが呼び出されていません。",
+  "Draft": "下書き"
 }

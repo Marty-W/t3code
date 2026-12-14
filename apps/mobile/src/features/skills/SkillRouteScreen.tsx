@@ -443,6 +443,7 @@ function SkillReader({
         <SkillDiffSheet
           environmentId={target}
           workspace={workspace}
+          draftNotes={effectiveQueue}
           onClose={() => setDiffOpen(false)}
         />
       ) : null}
