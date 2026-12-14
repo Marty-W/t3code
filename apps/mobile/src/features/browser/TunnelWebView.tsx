@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { readPreviewTunnelUrl } from "../../state/previewTunnel";
+import type { PreviewSelection } from "./previewAnnotation";
 
 export interface TunnelNavigation {
   readonly url: string;
@@ -29,6 +30,11 @@ export interface TunnelWebViewRef {
   readonly goBack: () => Promise<void>;
   readonly goForward: () => Promise<void>;
   readonly reload: () => Promise<void>;
+  readonly evaluateAnnotation: (session: string | null, script: string) => Promise<boolean>;
+  readonly captureAnnotation: (
+    session: string,
+    crop: PreviewSelection["crop"],
+  ) => Promise<string | null>;
 }
 
 const PreviewTunnel = requireNativeModule<{
@@ -53,6 +59,9 @@ const NativeTunnelWebView = requireNativeView<
       }>,
     ) => void;
     readonly onPageScroll: (event: NativeSyntheticEvent<{ y: number }>) => void;
+    readonly onAnnotationChange?: (
+      event: NativeSyntheticEvent<{ session: string; payload: string }>,
+    ) => void;
   }
 >("T3PreviewTunnel");
 
@@ -65,6 +74,7 @@ export function TunnelWebView({
   onLoadError,
   onScrollDirection,
   onAccess,
+  onAnnotationChange,
   topInset,
   ...props
 }: ViewProps & {
@@ -72,6 +82,7 @@ export function TunnelWebView({
   readonly url: string;
   readonly ref?: Ref<TunnelWebViewRef>;
   readonly onNavigationChange: (navigation: TunnelNavigation) => void;
+  readonly onAnnotationChange?: (session: string, payload: string) => void;
   /**
    * `url` is the address that failed, or empty when the platform does not report it.
    * `unsupported` means this device's webview cannot route localhost at all.
@@ -112,6 +123,12 @@ export function TunnelWebView({
           });
         }}
         onNavigationChange={({ nativeEvent }) => onNavigationChange(nativeEvent)}
+        {...(Platform.OS === "android" && onAnnotationChange
+          ? {
+              onAnnotationChange: ({ nativeEvent }) =>
+                onAnnotationChange(nativeEvent.session, nativeEvent.payload),
+            }
+          : {})}
         onPageScroll={({ nativeEvent }) => {
           const down = nativeEvent.y > 0 && nativeEvent.y > scrollY.current;
           scrollY.current = nativeEvent.y;
