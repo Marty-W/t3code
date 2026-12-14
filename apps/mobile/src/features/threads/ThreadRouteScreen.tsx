@@ -1030,6 +1030,7 @@ function ThreadRouteContent(
         active={inspectorMode === "skills"}
         environmentId={thread.environmentId}
         threadId={thread.id}
+        composerDraftKey={composer.composerDraftKey}
         projectId={thread.projectId}
         threadCwd={selectedThreadCwd}
         providerId={providerId}

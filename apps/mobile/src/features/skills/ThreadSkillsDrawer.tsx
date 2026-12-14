@@ -38,11 +38,18 @@ import { parseSkillMarkdownSections, SKILL_OVERVIEW_HEADING } from "./skillTweak
 import type { SkillCatalogItem } from "./skillTypes";
 import {
   buildNextSkillToolOverrides,
+  filterToolsForProvider,
+  findThreadSkillTool,
   formatDrawerSectionQuote,
   formatWholeSkillReference,
   insertDrawerSnippetIntoDraft,
+  mergePendingSkillOverrides,
   orderThreadDrawerSkills,
   providerEnforcesSkillOverrides,
+  pruneConvergedSkillOverrides,
+  resolveSkillForThreadWorkspace,
+  resolveThreadSkillName,
+  type PendingSkillOverride,
 } from "./threadSkillsDrawer";
 import { useSkillDocument } from "./useSkillDocument";
 import { useSkillsCatalog } from "./useSkillsCatalog";
@@ -50,6 +57,7 @@ import { useSkillsCatalog } from "./useSkillsCatalog";
 export function ThreadSkillsDrawer(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly composerDraftKey?: string | null;
   readonly projectId: ProjectId;
   readonly threadCwd: string | null;
   readonly providerId: ProviderInstanceId | null;
@@ -72,21 +80,35 @@ export function ThreadSkillsDrawer(props: {
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<SkillCatalogItem | null>(null);
+  const [overrideSync, setOverrideSync] = useState<{
+    readonly server: ThreadToolOverrides | undefined;
+    readonly pending: Readonly<Record<string, PendingSkillOverride>>;
+  }>({ server: toolOverrides, pending: {} });
+  const pendingOverrides =
+    overrideSync.server === toolOverrides
+      ? overrideSync.pending
+      : pruneConvergedSkillOverrides(toolOverrides, overrideSync.pending);
+  if (overrideSync.server !== toolOverrides) {
+    setOverrideSync({ server: toolOverrides, pending: pendingOverrides });
+  }
+  const effectiveToolOverrides = mergePendingSkillOverrides(toolOverrides, pendingOverrides);
   const enforced = providerEnforcesSkillOverrides(props.driverKind);
+  const providerTools = filterToolsForProvider(tools.data?.skills, providerId);
 
   async function toggle(tool: AgentToolsSkill, nextEnabled: boolean) {
     if (saving || !enforced || !props.canOperate) return;
+    const nextOverrides = buildNextSkillToolOverrides({
+      current: effectiveToolOverrides,
+      skillName: tool.name,
+      nextEnabled,
+      settingsEnabled: tool.settingsEnabled,
+    });
     setSaving(true);
     const result = await save({
       environmentId,
       input: {
         threadId,
-        toolOverrides: buildNextSkillToolOverrides({
-          current: toolOverrides,
-          skillName: tool.name,
-          nextEnabled,
-          settingsEnabled: tool.settingsEnabled,
-        }),
+        toolOverrides: nextOverrides,
       },
     });
     setSaving(false);
@@ -95,11 +117,21 @@ export function ThreadSkillsDrawer(props: {
         gt`Could not save settings`,
         formatEnvironmentQueryError(result.cause, messages),
       );
+      return;
     }
+    const key = tool.name.toLowerCase();
+    const pendingValue = nextEnabled === tool.settingsEnabled ? null : nextEnabled;
+    setOverrideSync((current) => ({
+      server: current.server,
+      pending: pruneConvergedSkillOverrides(current.server, {
+        ...current.pending,
+        [key]: { skillName: tool.name, value: pendingValue },
+      }),
+    }));
   }
 
   function insert(snippet: string) {
-    const key = scopedThreadKey(environmentId, threadId);
+    const key = props.composerDraftKey ?? scopedThreadKey(environmentId, threadId);
     const text = insertDrawerSnippetIntoDraft(getComposerDraftSnapshot(key).text, snippet);
     setComposerDraftText(key, text);
     rememberComposerDraftSelection(key, text, { start: text.length, end: text.length });
@@ -107,12 +139,22 @@ export function ThreadSkillsDrawer(props: {
   }
 
   if (selection) {
-    const skill = catalog.items.find((item) => item.id === selection.id) ?? selection;
+    const catalogSkill = catalog.items.find((item) => item.id === selection.id) ?? selection;
+    const skill = resolveSkillForThreadWorkspace({
+      skill: catalogSkill,
+      providers: catalog.providers,
+      providerId,
+      projectId,
+      threadCwd,
+    });
+    const detailTool = findThreadSkillTool(skill, providerId, providerTools);
+    const providerSkillName = resolveThreadSkillName(skill, providerId, detailTool);
     const open = () => props.onOpenFullReader(skill);
     return (
       <DrawerSkillDetail
         environmentId={environmentId}
         skill={skill}
+        providerSkillName={providerSkillName}
         onBack={() => setSelection(null)}
         onOpen={() => (closeSheet ? closeSheet(open) : open())}
         onInsert={insert}
@@ -120,15 +162,27 @@ export function ThreadSkillsDrawer(props: {
     );
   }
 
-  const byName = new Map(tools.data?.skills.map((tool) => [tool.name.toLowerCase(), tool]));
   const enabled = new Map(
-    Object.entries(toolOverrides?.skills ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
+    Object.entries(effectiveToolOverrides?.skills ?? {}).map(([name, value]) => [
+      name.toLowerCase(),
+      value,
+    ]),
   );
+  const disabledSkillNames = new Set<string>();
+  for (const [name, value] of enabled.entries()) {
+    if (value === false) disabledSkillNames.add(name);
+  }
+  for (const tool of providerTools) {
+    const key = tool.name.toLowerCase();
+    if ((enabled.get(key) ?? tool.settingsEnabled) === false) disabledSkillNames.add(key);
+  }
   const { active, other } = orderThreadDrawerSkills({
     items: catalog.items,
     providerId,
+    projectId,
     threadCwd,
-    toolSkillNames: new Set(byName.keys()),
+    toolSkillNames: new Set(providerTools.map((tool) => tool.name.toLowerCase())),
+    disabledSkillNames,
     query,
   });
 
@@ -156,7 +210,7 @@ export function ThreadSkillsDrawer(props: {
             data={[...active, ...other]}
             extraData={{
               activeCount: active.length,
-              byName,
+              providerTools,
               enabled,
               enforced,
               saving,
@@ -179,8 +233,7 @@ export function ThreadSkillsDrawer(props: {
               )
             }
             renderItem={({ item, index }) => {
-              const name = item.name.toLowerCase();
-              const tool = byName.get(name);
+              const tool = findThreadSkillTool(item, providerId, providerTools);
               return (
                 <View>
                   {index === 0 || index === active.length ? (
@@ -208,7 +261,7 @@ export function ThreadSkillsDrawer(props: {
                     {enforced && props.canOperate && tool ? (
                       <ThemedSwitch
                         accessibilityLabel={item.name}
-                        value={enabled.get(name) ?? tool.settingsEnabled}
+                        value={enabled.get(tool.name.toLowerCase()) ?? tool.settingsEnabled}
                         disabled={saving}
                         onValueChange={(value) => void toggle(tool, value)}
                       />
@@ -227,6 +280,7 @@ export function ThreadSkillsDrawer(props: {
 function DrawerSkillDetail(props: {
   readonly environmentId: EnvironmentId;
   readonly skill: SkillCatalogItem;
+  readonly providerSkillName: string;
   readonly onBack: () => void;
   readonly onOpen: () => void;
   readonly onInsert: (snippet: string) => void;
@@ -297,7 +351,7 @@ function DrawerSkillDetail(props: {
             fullWidth
             tone="primary"
             label={gt`Drop skill into composer`}
-            onPress={() => onInsert(formatWholeSkillReference(skill))}
+            onPress={() => onInsert(formatWholeSkillReference(skill, props.providerSkillName))}
           />
         </View>
       </ScreenContent>

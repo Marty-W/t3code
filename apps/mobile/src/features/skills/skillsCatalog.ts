@@ -32,6 +32,7 @@ interface ProviderSkillObservation {
   readonly enabled: boolean;
   readonly invoke: SkillCatalogItem["invoke"];
   readonly descBytes: number | null;
+  readonly providerName: string;
 }
 
 interface CatalogAccumulator {
@@ -201,7 +202,7 @@ function normalizedName(name: string) {
   return name.trim().toLowerCase();
 }
 
-function canonicalSkillName(name: string, origin: SkillOrigin) {
+export function canonicalSkillName(name: string, origin: SkillOrigin) {
   const trimmed = name.trim();
   return origin === "t3-pstack" ? trimmed.replace(/^(?:t3-)?pstack:/i, "") : trimmed;
 }
@@ -238,6 +239,11 @@ function recordProviderState(
     enabled: previous.enabled || next.enabled,
     invoke: previous.invoke === "typed" || next.invoke === "typed" ? "typed" : "auto",
     descBytes: next.descBytes ?? previous.descBytes,
+    providerName: previous.enabled
+      ? previous.providerName
+      : next.enabled
+        ? next.providerName
+        : previous.providerName,
   });
 }
 
@@ -273,6 +279,7 @@ export function buildSkillsCatalog(input: {
       readonly enabled: boolean;
       readonly invoke: SkillCatalogItem["invoke"];
       readonly descBytes: number | null;
+      readonly providerName: string;
     };
   }) {
     const name = canonicalSkillName(candidate.name, candidate.origin);
@@ -294,6 +301,7 @@ export function buildSkillsCatalog(input: {
           enabled: candidate.provider.enabled,
           invoke: candidate.provider.invoke,
           descBytes: candidate.provider.descBytes,
+          providerName: candidate.provider.providerName,
         });
       }
       catalog.set(key, {
@@ -328,6 +336,7 @@ export function buildSkillsCatalog(input: {
         enabled: candidate.provider.enabled,
         invoke: candidate.provider.invoke,
         descBytes: candidate.provider.descBytes,
+        providerName: candidate.provider.providerName,
       });
     }
     if (wsKey && !keysByWorkspace.has(wsKey)) keysByWorkspace.set(wsKey, key);
@@ -361,6 +370,7 @@ export function buildSkillsCatalog(input: {
             enabled: skill.enabled,
             invoke: skill.userInvocationOnly ? "typed" : "auto",
             descBytes: description ? utf8ByteLength(description) : null,
+            providerName: skill.name.trim(),
           },
         });
       }
@@ -378,6 +388,7 @@ export function buildSkillsCatalog(input: {
             enabled: state.enabled,
             invoke: entry.frontmatterInvoke === "typed" ? "typed" : state.invoke,
             descBytes: state.descBytes ?? descBytes,
+            ...(state.providerName ? { providerName: state.providerName } : {}),
           } satisfies SkillProviderState,
         ]),
       );

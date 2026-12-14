@@ -17,9 +17,10 @@ import { cn } from "../../lib/cn";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { reviewEnvironment } from "../../state/review";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { vcsEnvironment } from "../../state/vcs";
 import { PullRequestDiffStats } from "../pull-requests/PullRequestPresentation";
 import { buildReviewParsedDiff, type ReviewGitSectionKind } from "../review/reviewModel";
-import { pickSkillDiffSource } from "./skillDiff";
+import { pickSkillDiffSource, resolveSkillDiffFolder } from "./skillDiff";
 import type { SkillWorkspaceLocation } from "./skillTypes";
 
 function useDiffSource(environmentId: EnvironmentId, cwd: string, kind: ReviewGitSectionKind) {
@@ -54,6 +55,7 @@ export function SkillDiffSheet(props: {
     environmentId,
     workspace: { cwd, relativeDir },
   } = props;
+  const vcsStatus = useEnvironmentQuery(vcsEnvironment.status({ environmentId, input: { cwd } }));
   const working = useDiffSource(environmentId, cwd, "working-tree");
   const branch = useDiffSource(environmentId, cwd, "branch-range");
   const [chosenKind, setKind] = useState<ReviewGitSectionKind | null>(null);
@@ -61,13 +63,19 @@ export function SkillDiffSheet(props: {
   const preferred = chosenKind === "branch-range" ? branch : working;
   const sources =
     chosenKind === null && !working.preview.isPending ? [working, branch] : [preferred];
-  const match = pickSkillDiffSource(sources, relativeDir);
+  const skillDiffDir = resolveSkillDiffFolder({
+    cwd,
+    relativeDir,
+    repoRootPath: vcsStatus.data?.workingTree.rootPath,
+  });
+  const match = pickSkillDiffSource(sources, skillDiffDir);
   const { kind, preview, source } =
     match?.source ??
     sources.find((entry) => entry.preview.isPending || entry.preview.error) ??
     preferred;
   const files = match?.files ?? [];
   const selected = files.find((file) => file.path === path) ?? files[0];
+  const loading = (preview.isPending || vcsStatus.isPending) && !selected;
 
   return (
     <Sheet title={gt`Skill diff`} onClose={props.onClose}>
@@ -92,7 +100,7 @@ export function SkillDiffSheet(props: {
             <Text className="text-danger-foreground">{preview.error}</Text>
             <Button size="compact" label={gt`Retry`} onPress={preview.refresh} />
           </>
-        ) : preview.isPending && !selected ? (
+        ) : loading ? (
           <AppActivityIndicator />
         ) : (
           <>

@@ -36,6 +36,7 @@ export interface SkillProviderState {
   readonly enabled: boolean;
   readonly invoke: "auto" | "typed";
   readonly descBytes: number;
+  readonly providerName?: string;
 }
 
 export interface SkillCatalogItem {
@@ -73,7 +74,9 @@ export interface SkillCatalogProvider extends Pick<
   ServerProvider,
   "instanceId" | "enabled" | "skills"
 > {
-  readonly workspaceSnapshots?: ReadonlyArray<Pick<ServerProviderWorkspaceSnapshot, "skills">>;
+  readonly workspaceSnapshots?: ReadonlyArray<
+    Pick<ServerProviderWorkspaceSnapshot, "skills"> & { readonly cwd?: string }
+  >;
 }
 
 export interface ParsedSkillFrontmatter {
