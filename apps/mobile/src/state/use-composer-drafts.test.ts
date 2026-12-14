@@ -28,6 +28,7 @@ import {
 } from "@t3tools/contracts";
 import { onTestFinished, vi } from "vite-plus/test";
 
+import { previewAnnotationDraft } from "../features/browser/previewAnnotation";
 import { buildIncomingShareDraft } from "../features/sharing/incoming-share-model";
 import { composerContextSendBlockReason } from "../lib/composerContext";
 
@@ -207,6 +208,7 @@ import {
   migrateLegacyNewTaskDraft,
   modelOptionMemoryAtom,
   releaseUnusedComposerAttachmentFiles,
+  removeComposerDraftAttachment,
   removeComposerDraftsForEnvironment,
   replaceComposerDraftAttachments,
   resetComposerDraftsLoadState,
@@ -525,6 +527,38 @@ describe("mobile composer drafts", () => {
     }
     h.update({ modelSelection: { ...pick, options: pick.options!.toReversed() } });
     expect(appAtomRegistry.get(composerDraftsAtom)[key]).toBeUndefined();
+  });
+
+  it("adds a preview note outside a code selection and keeps the note when its PNG is removed", () => {
+    const key = "environment-1:preview";
+    const text = "Fix this JSX:\n~~~tsx\n<button />\n~~~\n";
+    setComposerDraftText(key, text);
+    rememberComposerDraftSelection(key, text, { start: text.indexOf("<"), end: text.indexOf(">") });
+    const content = previewAnnotationDraft(
+      { kind: "region", crop: { x: 0, y: 0, width: 1, height: 1 } },
+      { url: "http://localhost:3000", title: "Cart" },
+      "Fix checkout",
+      {
+        type: "image",
+        id: "shot",
+        name: "preview.png",
+        mimeType: "image/png",
+        sizeBytes: 123,
+        fileUri: "file:///preview.png",
+        previewUri: "file:///preview.png",
+      },
+    );
+    expect(insertComposerDraftContext(key, content)).toBe(true);
+    const draft = getComposerDraftSnapshot(key);
+    expect(draft.text).toContain(text + content.text);
+    expect(draft.context).toEqual(content.context);
+    removeComposerDraftAttachment(key, "shot");
+    const after = getComposerDraftSnapshot(key);
+    expect(after.attachments).toHaveLength(0);
+    expect(after.context?.records).toMatchObject([
+      { kind: "preview-annotation", comment: "Fix checkout" },
+    ]);
+    expect(after.context?.records[0]).not.toHaveProperty("screenshotContextId");
   });
 
   it("drops chips and records for attachments a replace no longer keeps", () => {

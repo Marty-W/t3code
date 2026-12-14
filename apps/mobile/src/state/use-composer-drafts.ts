@@ -422,7 +422,11 @@ export function insertComposerDraftContext(
   updateComposerDrafts((current) => {
     const draft = normalizeDraft(current[draftKey]);
     const attachments = content.attachments ?? [];
-    const retained = draftWithoutInsertionSelection(draftKey, draft, target);
+    const insertion =
+      !target && content.context.records[0]?.kind === "preview-annotation"
+        ? { text: draft.text, start: draft.text.length, end: draft.text.length }
+        : target;
+    const retained = draftWithoutInsertionSelection(draftKey, draft, insertion);
     if (
       attachments.length > 0 &&
       retained.attachments.length + attachments.length > PROVIDER_SEND_TURN_MAX_ATTACHMENTS
@@ -432,7 +436,7 @@ export function insertComposerDraftContext(
       draftKey,
       { ...draft, attachments: [...draft.attachments, ...attachments] },
       content,
-      target,
+      insertion,
     );
     if (!nextDraft) return current;
     inserted = true;
@@ -1615,10 +1619,21 @@ export function replaceComposerDraftAttachments(
     const text = replaceComposerContextReferences(existing.text, (ref) =>
       droppedContextIds.has(ref.contextId) ? "" : ref.source,
     );
+    const records = existing.context?.records.map((record) => {
+      if (
+        record.kind !== "preview-annotation" ||
+        !("screenshotContextId" in record) ||
+        !record.screenshotContextId ||
+        !droppedContextIds.has(record.screenshotContextId)
+      )
+        return record;
+      const { screenshotContextId: _, ...note } = record;
+      return note;
+    });
     const draft = {
       ...existing,
       text,
-      context: referencedComposerContext(text, existing.context),
+      context: referencedComposerContext(text, records && { version: 1, records }),
       attachments,
     };
     return withComposerDraft(current, draftKey, draft);
@@ -1629,27 +1644,11 @@ export function replaceComposerDraftAttachments(
 }
 
 export function removeComposerDraftAttachment(draftKey: string, imageId: string): void {
-  const previousAttachments = getComposerDraftSnapshot(draftKey).attachments;
-  updateComposerDrafts((current) => {
-    const existing = normalizeDraft(current[draftKey]);
-    const removedIds = new Set(
-      existing.context?.records
-        .filter((record) => "attachmentId" in record && record.attachmentId === imageId)
-        .map((record) => record.contextId),
-    );
-    const text = replaceComposerContextReferences(existing.text, (ref) =>
-      removedIds.has(ref.contextId) ? "" : ref.source,
-    );
-    const draft = {
-      ...existing,
-      text,
-      context: referencedComposerContext(text, existing.context),
-      attachments: existing.attachments.filter((image) => image.id !== imageId),
-    };
-    return withComposerDraft(current, draftKey, draft);
-  });
-  scheduleUnusedComposerAttachmentCleanup(
-    previousAttachments.filter((attachment) => attachment.id === imageId),
+  replaceComposerDraftAttachments(
+    draftKey,
+    getComposerDraftSnapshot(draftKey).attachments.filter(
+      (attachment) => attachment.id !== imageId,
+    ),
   );
 }
 
