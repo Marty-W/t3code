@@ -762,6 +762,10 @@
       "types": "./src/issuePresentation.ts",
       "default": "./src/issuePresentation.ts"
     },
+    "./issue-citation": {
+      "types": "./src/issueCitation.ts",
+      "default": "./src/issueCitation.ts"
+    },
     "./issue-list": {
       "types": "./src/issueList.ts",
       "default": "./src/issueList.ts"

@@ -1,4 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { mergeQuotedTextIntoDraft } from "@t3tools/client-runtime/issue-citation";
 import {
   beginIssueCommentPost,
   editIssueCommentDraft,
@@ -9,7 +10,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import type { EnvironmentId, IssueCommentAudience, IssueRef } from "@t3tools/contracts";
 import { msg, useGT } from "gt-react";
 import { ArrowUpIcon, ChevronDownIcon } from "lucide-react";
-import { useContext, useRef } from "react";
+import { useContext, useImperativeHandle, useRef, type Ref } from "react";
 import { flushSync } from "react-dom";
 
 import { m } from "~/i18n/messages";
@@ -30,14 +31,20 @@ import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 
+export interface IssueCommentComposerHandle {
+  readonly insertQuote: (markdown: string) => void;
+}
+
 /** The thread composer's card, floating over the issue's timeline, with a comment as its message. */
 export function IssueCommentComposer({
+  ref,
   environmentId,
   reference,
   issueUrl,
   blocked,
   audiences,
 }: {
+  ref?: Ref<IssueCommentComposerHandle>;
   environmentId: EnvironmentId;
   reference: IssueRef;
   issueUrl: string;
@@ -54,6 +61,20 @@ export function IssueCommentComposer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const comment = useAtomCommand(issueEnvironment.comment, { reportFailure: false });
   const locked = blocked !== null || submitting;
+  useImperativeHandle(ref, () => ({
+    insertQuote: (markdown: string) => {
+      if (locked) return;
+      const current = registry.get(draftAtom);
+      if (current.posting) return;
+      const next = mergeQuotedTextIntoDraft(current.body, markdown);
+      flushSync(() => editIssueCommentDraft(registry, draftAtom, { body: next }));
+      const textarea = textareaRef.current;
+      if (textarea) {
+        textarea.focus();
+        textarea.setSelectionRange(next.length, next.length);
+      }
+    },
+  }));
   const speech = useTextFieldSpeech({
     environmentId,
     projectId: reference.projectId,

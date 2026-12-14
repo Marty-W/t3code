@@ -1,4 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  dedupeIssueCitationThreads,
+  mergeQuotedTextIntoDraft,
+  type IssueCitationThreadTarget,
+} from "@t3tools/client-runtime/issue-citation";
 import { issueEventSentence, issueWriteAccess } from "@t3tools/client-runtime/issue-presentation";
 import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
 import {
@@ -14,21 +20,23 @@ import {
 } from "@t3tools/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@t3tools/client-runtime/pull-request-selection";
 import { executeAtomQuery, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  IssueAssigneeCandidate,
-  IssueComment,
-  IssueDetail,
-  IssueEvent,
-  IssueEventReference,
-  IssueLabelCandidate,
-  IssueLinkedPullRequest,
-  IssueListEntry,
-  IssueReaction,
-  IssueRef,
-  PullRequestRef,
-  ScopedThreadRef,
+import {
+  ThreadId,
+  type EnvironmentId,
+  type IssueAssigneeCandidate,
+  type IssueComment,
+  type IssueDetail,
+  type IssueEvent,
+  type IssueEventReference,
+  type IssueLabelCandidate,
+  type IssueLinkedPullRequest,
+  type IssueListEntry,
+  type IssueReaction,
+  type IssueRef,
+  type PullRequestRef,
+  type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -43,13 +51,19 @@ import { flushSync } from "react-dom";
 
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { preloadPullRequestDetailPanel } from "~/components/chat/rightPanelSurfacePreload";
+import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { useComposerHandleContext } from "~/composerHandleContext";
+import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { m } from "~/i18n/messages";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
 import { issueEnvironment, refreshIssueLists } from "~/state/issues";
-import { useProjects } from "~/state/entities";
+import { readThreadShell, useProjects, useThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { useDebouncedValue } from "~/state/queries";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
@@ -80,9 +94,10 @@ import {
   PullRequestMetaLine,
   PullRequestStateGlyph,
 } from "../pullRequest/pullRequestPresentation";
-import { IssueCommentComposer } from "./IssueCommentComposer";
+import { IssueCommentComposer, type IssueCommentComposerHandle } from "./IssueCommentComposer";
 import { IssueDetailGhost } from "./IssueDetailGhost";
-import { IssueThreadLinks } from "./IssueThreadLinks";
+import { IssueSelectionToolbar } from "./IssueSelectionToolbar";
+import { IssueThreadLinks, useIssueLinkedThreads } from "./IssueThreadLinks";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 import { ReactionBar } from "../pullRequest/PullRequestReactions";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
@@ -441,6 +456,7 @@ export function IssueDetailPanel({
   environmentId,
   reference,
   threadRef = null,
+  composerDraftTarget,
   listEntry = null,
   onSelectPullRequest,
   onSelectIssue,
@@ -450,6 +466,7 @@ export function IssueDetailPanel({
   /** The list row this issue was opened from, shown until the detail arrives. */
   listEntry?: IssueListEntry | null;
   threadRef?: ScopedThreadRef | null;
+  composerDraftTarget?: ScopedThreadRef | DraftId | null;
   /** Opens a linked change request beside this one; absent, the link goes to the host. */
   onSelectPullRequest?: ((reference: PullRequestRef) => void) | undefined;
   /** Opens a referenced issue beside this one; absent, the link goes to the host. */
@@ -457,6 +474,10 @@ export function IssueDetailPanel({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const view = useOwnerWindow();
+  const navigate = useNavigate();
+  const newThread = useNewThreadHandler();
+  const composerRef = useComposerHandleContext();
   const detailAtom = issueEnvironment.detail({ environmentId, input: reference });
   const detailQuery = useEnvironmentQuery(detailAtom);
   const registry = useContext(RegistryContext);
@@ -465,6 +486,14 @@ export function IssueDetailPanel({
   const detail = detailQuery.data;
   const canWrite = useAtomValue(issueEnvironment.comment.permissionAtom(environmentId));
   const projects = useProjects();
+  const activeDraftTarget = composerDraftTarget ?? threadRef;
+  const activeThreadShell = useThreadShell(threadRef);
+  const { threads: linkedThreads } = useIssueLinkedThreads(environmentId, {
+    tracker: reference.tracker,
+    host: reference.host ?? detail?.host,
+    scope: reference.scope,
+    key: reference.key,
+  });
   const cwd =
     projects.find((p) => p.environmentId === environmentId && p.id === reference.projectId)
       ?.workspaceRoot ?? "";
@@ -490,7 +519,9 @@ export function IssueDetailPanel({
           detail.url,
         ]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollViewport, setScrollViewport] = useState<HTMLDivElement | null>(null);
   const restoringScroll = useRef(false);
+  const commentComposerRef = useRef<IssueCommentComposerHandle>(null);
   const editTitleButtonRef = useRef<HTMLButtonElement>(null);
   const titleFormRef = useRef<HTMLFormElement>(null);
   const editDescriptionButtonRef = useRef<HTMLButtonElement>(null);
@@ -534,6 +565,67 @@ export function IssueDetailPanel({
   const otherStates = access.states;
   const tracker = issueTrackerPresentation(detail.tracker);
   const currentState = issueStatePresentation(detail.state);
+  const sourceThread =
+    activeDraftTarget !== null
+      ? {
+          id:
+            typeof activeDraftTarget === "string"
+              ? (threadRef?.threadId ?? activeDraftTarget)
+              : activeDraftTarget.environmentId === environmentId
+                ? activeDraftTarget.threadId
+                : `${activeDraftTarget.environmentId}:${activeDraftTarget.threadId}`,
+          title: activeThreadShell?.title || gt`Current thread`,
+        }
+      : null;
+  const citationThreads = dedupeIssueCitationThreads(sourceThread, linkedThreads);
+
+  const quoteInComment = (markdown: string) => {
+    commentComposerRef.current?.insertQuote(markdown);
+  };
+
+  const quoteInThread = (thread: IssueCitationThreadTarget, markdown: string) => {
+    const store = useComposerDraftStore.getState();
+    if (thread.isSource && activeDraftTarget !== null) {
+      const existing = store.getComposerDraft(activeDraftTarget)?.prompt ?? "";
+      store.setPrompt(activeDraftTarget, mergeQuotedTextIntoDraft(existing, markdown));
+      view.requestAnimationFrame(() => composerRef?.current?.focusAtEnd());
+      return;
+    }
+    const targetRef = scopeThreadRef(environmentId, ThreadId.make(thread.id));
+    const existing = store.getComposerDraft(targetRef)?.prompt ?? "";
+    store.setPrompt(targetRef, mergeQuotedTextIntoDraft(existing, markdown));
+    const routeRef = resolveThreadOpenRoute(targetRef, readThreadShell(targetRef), view !== window);
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(routeRef),
+    });
+  };
+
+  const quoteInNewThread = (markdown: string) => {
+    const projectRef = scopeProjectRef(environmentId, reference.projectId);
+    void newThread(projectRef).then(
+      (opened) => {
+        if (opened === null) {
+          toastManager.add({
+            type: "error",
+            title: m(msg("Could not open a thread")),
+            description: m(msg("Try again from the project, or open a thread first.")),
+          });
+          return;
+        }
+        const store = useComposerDraftStore.getState();
+        const existing = store.getComposerDraft(opened.draftId)?.prompt ?? "";
+        store.setPrompt(opened.draftId, mergeQuotedTextIntoDraft(existing, markdown));
+      },
+      () => {
+        toastManager.add({
+          type: "error",
+          title: m(msg("Could not open a thread")),
+          description: m(msg("Try again from the project, or open a thread first.")),
+        });
+      },
+    );
+  };
 
   const host = reference.host === undefined ? {} : { host: reference.host };
   const openEventSource = (source: IssueEventReference) => {
@@ -670,7 +762,10 @@ export function IssueDetailPanel({
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <div
-        ref={scrollRef}
+        ref={(node) => {
+          scrollRef.current = node;
+          setScrollViewport(node);
+        }}
         onScroll={(event) => {
           if (scrollKey !== null && !restoringScroll.current) {
             issueScrollPositions.set(
@@ -859,9 +954,18 @@ export function IssueDetailPanel({
                 onSave={(next) => void save({ body: next })}
                 onCancel={() => cancelEditing("body")}
               />
+            ) : detail.body.trim().length > 0 ? (
+              <div data-issue-citation-source="description">
+                <PullRequestMarkdown
+                  text={detail.body}
+                  cwd={cwd}
+                  environmentId={environmentId}
+                  threadRef={threadRef}
+                />
+              </div>
             ) : (
               <PullRequestMarkdown
-                text={detail.body.trim().length > 0 ? detail.body : gt`_No description provided._`}
+                text={gt`_No description provided._`}
                 cwd={cwd}
                 environmentId={environmentId}
                 threadRef={threadRef}
@@ -1030,13 +1134,18 @@ export function IssueDetailPanel({
                       )}
                     </PullRequestMetaLine>
                   </h3>
-                  <PullRequestCommentBody
-                    expandedKey={`${scrollKey}:${item.comment.id}`}
-                    text={item.comment.body}
-                    cwd={cwd}
-                    environmentId={environmentId}
-                    threadRef={threadRef}
-                  />
+                  <div
+                    data-issue-citation-source="comment"
+                    data-issue-citation-author={item.comment.author?.login ?? undefined}
+                  >
+                    <PullRequestCommentBody
+                      expandedKey={`${scrollKey}:${item.comment.id}`}
+                      text={item.comment.body}
+                      cwd={cwd}
+                      environmentId={environmentId}
+                      threadRef={threadRef}
+                    />
+                  </div>
                   {item.comment.reactions !== undefined ? (
                     <IssueReactionBar
                       reactions={item.comment.reactions}
@@ -1066,8 +1175,21 @@ export function IssueDetailPanel({
         </PullRequestSection>
       </div>
 
+      <IssueSelectionToolbar
+        viewport={scrollViewport}
+        displayKey={detail.displayKey}
+        resetKey={`${environmentId}:${detail.url}`}
+        disabled={editing !== null}
+        canComment={detail.capabilities.comment && canComment}
+        threads={citationThreads}
+        onQuoteInComment={quoteInComment}
+        onQuoteInThread={quoteInThread}
+        onQuoteInNewThread={quoteInNewThread}
+      />
+
       {detail.capabilities.comment ? (
         <IssueCommentComposer
+          ref={commentComposerRef}
           environmentId={environmentId}
           reference={reference}
           issueUrl={detail.url}

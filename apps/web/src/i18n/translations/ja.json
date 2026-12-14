@@ -22636,5 +22636,19 @@
     "."
   ],
   "6e800ae8f354e739": "Model roster",
-  "b926ae05450f4e31": "models.md pstack roles panels bulk swap presets agents roster"
+  "b926ae05450f4e31": "models.md pstack roles panels bulk swap presets agents roster",
+  "a498921871ca1467": "Could not copy quote",
+  "21a4b69baa1ddadb": "Quote copied",
+  "0440cf910419088a": "Cite selected passage",
+  "02d0c0f0cf2ed011": [["key"], " · ", ["author"]],
+  "fdb81052cc880c7d": [["key"], " · Comment"],
+  "1c769784d5c65f02": [["key"], " · Description"],
+  "45423d22ee907e66": "Cite passage",
+  "1859fdb439b5b1a2": "任意のメモを追加",
+  "db80296bb6eb88e1": "任意のメモを追加…",
+  "2ee3a727b4d84685": "引用先",
+  "3a1079e90741b256": "Issue comment",
+  "73ad3286ee53512a": "Insert blockquote into this issue's comment box",
+  "ec48d666b28d61cd": "この引用で新しいスレッドを開始",
+  "2c9688a7e941d0c6": "引用をコピー"
 }
