@@ -14314,5 +14314,16 @@
   "142109708c6e35f0": ["Auto : ", ["bytes"], " (", ["delta"], ") · Total prévu : ", ["total"]],
   "b8f757c34d791cfb": "Modifier l’ajustement",
   "a2e0582f579806c0": "Ajuster la section",
-  "5f35021e1c9329ed": "Que faut-il changer ici ?"
+  "5f35021e1c9329ed": "Que faut-il changer ici ?",
+  "145e566405c18ece": "Diff du skill",
+  "6937624a3afa6ea8": "Arbre de travail",
+  "c6d5d1e5a385481b": "Modifications de la branche",
+  "e0625de7efa6cdb9": "Aucune modification dans le dossier de ce skill",
+  "40fbe6a49d8e0c2b": "Diff",
+  "1e431f4e99ce0827": "Ce fournisseur ne permet pas de désactiver les skills par fil.",
+  "0c46dc37f3314a7e": "Actifs dans ce fil",
+  "ec102685f1317d7e": "Tous les skills",
+  "ee54707d4ee8fce1": "Ouvrir le lecteur complet",
+  "4e40f61219151c01": "Citer cette section dans le message",
+  "83a67d661b2dc361": "Insérer le skill dans le message"
 }

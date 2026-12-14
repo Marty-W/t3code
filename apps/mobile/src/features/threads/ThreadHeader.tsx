@@ -36,6 +36,7 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  readonly onOpenSkillsInspector?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -49,6 +50,7 @@ export function ThreadHeader(props: {
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
+  const skillsVisible = props.inspectorMode === "skills" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];
   if (props.issuesAction) {
     actions.push(props.issuesAction);
@@ -61,6 +63,16 @@ export function ThreadHeader(props: {
       disabled: !props.gitControls.canOpenFiles,
       separateBackground: false,
       onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
+    });
+  }
+  if (props.onOpenSkillsInspector) {
+    actions.push({
+      accessibilityLabel: gt`Skills`,
+      // oxlint-disable-next-line t3code/no-sparkles-icon -- Match the dedicated Skills tab glyph.
+      icon: "sparkles",
+      selected: skillsVisible,
+      separateBackground: false,
+      onPress: skillsVisible ? toggleAuxiliaryPane : props.onOpenSkillsInspector,
     });
   }
   if (props.cwd && serverConfig?.availableEditors.includes("devin")) {

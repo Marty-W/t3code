@@ -6,7 +6,12 @@ import {
   type StaticScreenProps,
 } from "@react-navigation/native";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
-import { EnvironmentId, ThreadId, type ProjectId } from "@t3tools/contracts";
+import {
+  AuthFilesystemReadScope,
+  EnvironmentId,
+  ThreadId,
+  type ProjectId,
+} from "@t3tools/contracts";
 import { fileBasename } from "@t3tools/shared/path";
 import { useGT } from "gt-react-native";
 import { useCallback, useState } from "react";
@@ -25,6 +30,7 @@ import { uuidv4 } from "../../lib/uuid";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadShells } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
+import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   createNewTaskDraft,
@@ -38,6 +44,7 @@ import { mergeQuotedTextIntoDraft } from "../issues/issueCitation";
 import { useAndroidWorkspaceBack } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { useOpenLinkedThread } from "../threads/useOpenLinkedThread";
 import { SkillCitationSheet } from "./SkillCitationSheet";
+import { SkillDiffSheet } from "./SkillDiffSheet";
 import { SkillBadges } from "./SkillListRow";
 import { SkillReviewFooter } from "./SkillReviewFooter";
 import { SkillTweakPane } from "./SkillTweakPane";
@@ -90,6 +97,8 @@ function SkillReader({
     (env) => env.environmentId === environmentId && env.connectionState === "connected",
   );
   const target = connected ? EnvironmentId.make(environmentId) : null;
+  const canReadFiles = useEnvironmentScope(target, AuthFilesystemReadScope);
+  const [diffOpen, setDiffOpen] = useState(false);
   const catalog = useSkillsCatalog(target);
   const skill =
     initialSummary?.id === skillId
@@ -256,6 +265,21 @@ function SkillReader({
       <AppBar
         title={skill?.name ?? skillName ?? gt`Skill`}
         onBackToList={goBack}
+        menus={[
+          {
+            title: gt`More actions`,
+            icon: "ellipsis.circle",
+            items: [
+              {
+                id: "diff",
+                title: gt`Diff`,
+                icon: "file.diff",
+                disabled: !workspace || !canReadFiles,
+                onPress: () => setDiffOpen(true),
+              },
+            ],
+          },
+        ]}
         actions={
           skill && target
             ? [
@@ -402,6 +426,13 @@ function SkillReader({
           ) : null}
         </View>
       </ScreenContent>
+      {diffOpen && workspace && target && canReadFiles ? (
+        <SkillDiffSheet
+          environmentId={target}
+          workspace={workspace}
+          onClose={() => setDiffOpen(false)}
+        />
+      ) : null}
       {citation && skill && target ? (
         <ReaderCitation
           environmentId={target}

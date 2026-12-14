@@ -130,6 +130,7 @@ import {
   useWorkspacePaneState,
 } from "../layout/AdaptiveWorkspaceLayout";
 import { ThreadFileNavigatorPane } from "../files/thread-file-navigator-pane";
+import { ThreadSkillsDrawer } from "../skills/ThreadSkillsDrawer.tsx";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import type { InspectorContent } from "../layout/inspector-panes";
 import {
@@ -973,6 +974,11 @@ function ThreadRouteContent(
     setChosenInspectorMode(props.renderInspector === undefined ? "files" : "route");
     showInspector();
   };
+  const handleOpenSkillsInspector = () => {
+    navigation.setParams({ inspector: undefined });
+    setChosenInspectorMode("skills");
+    showInspector();
+  };
   const handleOpenAgentsInspector = () => {
     if (selectedThread === null) {
       return;
@@ -1014,6 +1020,44 @@ function ThreadRouteContent(
         threadId={ThreadId.make(threadId)}
       />
     ) : null;
+  const renderSkillsInspector = () => {
+    if (!selectedThreadWithDraftSettings) return null;
+    const thread = selectedThreadWithDraftSettings;
+    const providerId = thread.modelSelection.instanceId;
+    return (
+      <ThreadSkillsInspectorWhileVisible
+        key={scopedThreadKey(thread.environmentId, thread.id)}
+        active={inspectorMode === "skills"}
+        environmentId={thread.environmentId}
+        threadId={thread.id}
+        projectId={thread.projectId}
+        threadCwd={selectedThreadCwd}
+        providerId={providerId}
+        driverKind={
+          routeEnvironmentRuntime?.serverConfig?.providers.find(
+            (provider) => provider.instanceId === providerId,
+          )?.driver
+        }
+        toolOverrides={
+          selectedThreadDetail
+            ? selectedThreadDetail.thread.toolOverrides
+            : thread.source.toolOverrides
+        }
+        canOperate={canOperateThread}
+        onOpenFullReader={(skill) =>
+          navigation.dispatch(
+            StackActions.push("Skill", {
+              environmentId: thread.environmentId,
+              skillId: skill.id,
+              initialSummary: skill,
+              sourceThreadId: thread.id,
+              sourceProjectId: thread.projectId,
+            }),
+          )
+        }
+      />
+    );
+  };
   const renderFilesInspector = () =>
     selectedThread !== null && selectedThreadCwd !== null ? (
       <InspectorSheetContext.Consumer>
@@ -1075,6 +1119,7 @@ function ThreadRouteContent(
             { key: "files", render: renderFilesInspector, prewarm: true },
             { key: "git", render: renderGitInspector, prewarm: true },
             { key: "agents", render: renderAgentsInspector },
+            { key: "skills", render: renderSkillsInspector },
             ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
           ],
         };
@@ -1539,6 +1584,7 @@ function ThreadRouteContent(
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
+              onOpenSkillsInspector={handleOpenSkillsInspector}
               onReturnToThread={props.onReturnToThread}
             />
           )
@@ -1662,6 +1708,16 @@ export function FullscreenThreadRouteScreen(
 function ThreadInspectorPreviewWhileVisible(props: Parameters<typeof ThreadInspectorPreview>[0]) {
   const { panes } = useWorkspacePaneState();
   return panes.auxiliaryPaneVisible ? <ThreadInspectorPreview {...props} /> : null;
+}
+
+function ThreadSkillsInspectorWhileVisible({
+  active,
+  ...props
+}: ComponentProps<typeof ThreadSkillsDrawer> & { readonly active: boolean }) {
+  const { panes } = useWorkspacePaneState();
+  const closeInspectorSheet = use(InspectorSheetContext);
+  if (!active || (!panes.auxiliaryPaneVisible && closeInspectorSheet === null)) return null;
+  return <ThreadSkillsDrawer {...props} />;
 }
 
 /** Avoids keeping overview derivations and live timers active while the Agents pane is detached or hidden. */

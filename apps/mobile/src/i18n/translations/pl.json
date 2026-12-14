@@ -15374,5 +15374,16 @@
   "142109708c6e35f0": ["Auto: ", ["bytes"], " (", ["delta"], ") · Przewidywana suma: ", ["total"]],
   "b8f757c34d791cfb": "Edytuj zmianę",
   "a2e0582f579806c0": "Dostosuj sekcję",
-  "5f35021e1c9329ed": "Co należy tu zmienić?"
+  "5f35021e1c9329ed": "Co należy tu zmienić?",
+  "145e566405c18ece": "Diff umiejętności",
+  "6937624a3afa6ea8": "Drzewo robocze",
+  "c6d5d1e5a385481b": "Zmiany w gałęzi",
+  "e0625de7efa6cdb9": "Brak zmian w folderze tej umiejętności",
+  "40fbe6a49d8e0c2b": "Diff",
+  "1e431f4e99ce0827": "Ten dostawca nie pozwala wyłączać umiejętności dla poszczególnych wątków.",
+  "0c46dc37f3314a7e": "Aktywne w tym wątku",
+  "ec102685f1317d7e": "Wszystkie umiejętności",
+  "ee54707d4ee8fce1": "Otwórz pełny widok",
+  "4e40f61219151c01": "Zacytuj tę sekcję w polu wiadomości",
+  "83a67d661b2dc361": "Wstaw umiejętność do wiadomości"
 }
