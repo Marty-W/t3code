@@ -6,7 +6,10 @@ import {
   type IssueCitationThreadTarget,
 } from "@t3tools/client-runtime/issue-citation";
 import { issueEventSentence, issueWriteAccess } from "@t3tools/client-runtime/issue-presentation";
-import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
+import {
+  createIssueCommentPager,
+  issueCommentDraftAtom,
+} from "@t3tools/client-runtime/state/issues";
 import {
   issueAssigneeHeld,
   issueAssigneeSearchView,
@@ -537,6 +540,10 @@ export function IssueDetailPanel({
     });
   }, [scrollKey]);
 
+  const commentPosting = useAtomValue(
+    issueCommentDraftAtom(environmentId, detail?.url ?? ""),
+  ).posting;
+
   if (detail === null) {
     if (detailQuery.error !== null && !detailQuery.isPending) {
       return (
@@ -579,9 +586,8 @@ export function IssueDetailPanel({
       : null;
   const citationThreads = dedupeIssueCitationThreads(sourceThread, linkedThreads);
 
-  const quoteInComment = (markdown: string) => {
-    commentComposerRef.current?.insertQuote(markdown);
-  };
+  const quoteInComment = (markdown: string) =>
+    commentComposerRef.current?.insertQuote(markdown) ?? false;
 
   const quoteInThread = (thread: IssueCitationThreadTarget, markdown: string) => {
     const store = useComposerDraftStore.getState();
@@ -1181,6 +1187,7 @@ export function IssueDetailPanel({
         resetKey={`${environmentId}:${detail.url}`}
         disabled={editing !== null}
         canComment={detail.capabilities.comment && canComment}
+        commentDisabled={commentPosting}
         threads={citationThreads}
         onQuoteInComment={quoteInComment}
         onQuoteInThread={quoteInThread}

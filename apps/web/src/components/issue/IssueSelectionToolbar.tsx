@@ -35,8 +35,8 @@ import { toastManager } from "../ui/toast";
 
 const CONTROL_SELECTOR = "button, input, textarea, select, [role=button], [contenteditable]";
 const EXCLUDED_SELECTOR = `${CONTROL_SELECTOR}, ${MARKDOWN_CHROME_SELECTOR}, [hidden], [aria-hidden=true], script, style, template, noscript, svg`;
-const BLOCK_SELECTOR =
-  "address, article, aside, blockquote, dd, div, dl, dt, figcaption, figure, footer, h1, h2, h3, h4, h5, h6, header, hr, li, main, nav, ol, p, pre, section, table, td, th, tr, ul";
+const CELL_SELECTOR = "td, th";
+const PARAGRAPH_BREAK_SELECTOR = "p, blockquote, pre, h1, h2, h3, h4, h5, h6, ul, ol, table, hr";
 const SOURCE_SELECTOR = "[data-issue-citation-source]";
 const POPOVER_MAX_WIDTH = 320;
 const POPOVER_MAX_HEIGHT = 440;
@@ -88,39 +88,66 @@ function readSelectedIssueText(root: HTMLElement, range: Range): string {
   const parts: string[] = [];
   const chunks: Array<{ node: Text | Element; start: number; end: number }> = [];
   let length = 0;
-  let separator = false;
+  let pendingSep: "" | "\t" | "\n" | "\n\n" = "";
+
+  const queueSep = (next: "\t" | "\n" | "\n\n") => {
+    if (next === "\n\n") {
+      pendingSep = "\n\n";
+    } else if (next === "\n" && pendingSep !== "\n\n") {
+      pendingSep = "\n";
+    } else if (next === "\t" && pendingSep === "") {
+      pendingSep = "\t";
+    }
+  };
 
   const append = (node: Text | Element, text: string) => {
-    if (separator && length > 0) {
-      parts.push("\n");
-      length += 1;
+    if (pendingSep && length > 0) {
+      parts.push(pendingSep);
+      length += pendingSep.length;
     }
-    separator = false;
+    pendingSep = "";
     chunks.push({ node, start: length, end: length + text.length });
     parts.push(text);
     length += text.length;
   };
 
-  const visit = (node: Node) => {
+  const visit = (node: Node, insidePre: boolean) => {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node as Text;
-      if (text.length > 0) append(text, text.data);
+      if (text.length === 0) return;
+      if (!insidePre && /^[\r\n\t ]*[\r\n][\r\n\t ]*$/.test(text.data)) {
+        return;
+      }
+      append(text, text.data);
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     const element = node as Element;
     if (element.matches(EXCLUDED_SELECTOR)) return;
-    const block = element.matches(BLOCK_SELECTOR);
-    if (block || element.tagName === "BR") separator = true;
+    const tag = element.tagName;
+    if (tag === "BR") {
+      queueSep("\n");
+      return;
+    }
+    const isCell = element.matches(CELL_SELECTOR);
+    const isParagraphBreak = element.matches(PARAGRAPH_BREAK_SELECTOR);
+    const isRowOrItem = tag === "TR" || tag === "LI" || tag === "DT" || tag === "DD";
+    if (isParagraphBreak) queueSep("\n\n");
+    else if (isRowOrItem) queueSep("\n");
+
+    const nextPre = insidePre || tag === "PRE";
     if (element.matches("[data-markdown-math]")) {
       append(element, element.getAttribute("data-markdown-copy")?.trim() ?? "");
     } else {
-      for (const child of element.childNodes) visit(child);
+      for (const child of element.childNodes) visit(child, nextPre);
     }
-    if (block) separator = true;
+
+    if (isCell) queueSep("\t");
+    else if (isParagraphBreak) queueSep("\n\n");
+    else if (isRowOrItem) queueSep("\n");
   };
 
-  visit(root);
+  visit(root, false);
   const fullText = parts.join("");
   let rawStart: number | null = null;
   let rawEnd = 0;
@@ -245,6 +272,7 @@ export function IssueSelectionToolbar({
   resetKey,
   disabled = false,
   canComment,
+  commentDisabled = false,
   threads,
   onQuoteInComment,
   onQuoteInThread,
@@ -255,8 +283,9 @@ export function IssueSelectionToolbar({
   readonly resetKey: string;
   readonly disabled?: boolean;
   readonly canComment: boolean;
+  readonly commentDisabled?: boolean;
   readonly threads: ReadonlyArray<IssueCitationThreadTarget>;
-  readonly onQuoteInComment: (markdown: string) => void;
+  readonly onQuoteInComment: (markdown: string) => boolean;
   readonly onQuoteInThread: (thread: IssueCitationThreadTarget, markdown: string) => void;
   readonly onQuoteInNewThread: (markdown: string) => void;
 }) {
@@ -276,9 +305,11 @@ export function IssueSelectionToolbar({
     if (note.length > 0) setNote("");
   }
   const active = isStale ? null : selectionState;
+  const isPopover = active?.mode === "popover";
+  const readIsPopover = useEffectEvent(() => isPopover);
 
   const updateSelection = useEffectEvent(() => {
-    if (!viewport) return;
+    if (!viewport || readIsPopover()) return;
     const captured = captureIssueTextSelection(view, viewport, view.getSelection());
     setSelectionState(
       captured
@@ -305,23 +336,48 @@ export function IssueSelectionToolbar({
     node.style.maxWidth = `${
       active.mode === "popover" ? Math.min(POPOVER_MAX_WIDTH, availableWidth) : availableWidth
     }px`;
-    node.style.maxHeight =
+    const initialMaxHeight =
       active.mode === "popover"
-        ? `${Math.max(180, Math.min(POPOVER_MAX_HEIGHT, viewportSize.height - 16))}px`
-        : "";
+        ? Math.max(120, Math.min(POPOVER_MAX_HEIGHT, viewportSize.height - 16))
+        : null;
+    node.style.maxHeight = initialMaxHeight === null ? "" : `${initialMaxHeight}px`;
     const position = resolveSelectionToolbarPosition({
       ...active.placement,
       size: { width: node.offsetWidth, height: node.offsetHeight },
       viewport: viewportSize,
     });
+    const clampedTop =
+      active.mode === "popover"
+        ? Math.max(8, Math.min(position.y, viewportSize.height - node.offsetHeight - 8))
+        : position.y;
+    if (active.mode === "popover") {
+      node.style.maxHeight = `${Math.max(120, Math.min(POPOVER_MAX_HEIGHT, viewportSize.height - clampedTop - 8))}px`;
+    }
     node.style.left = `${position.x}px`;
-    node.style.top = `${position.y}px`;
+    node.style.top = `${clampedTop}px`;
   });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the cite popover on outside pointer down without losing typed notes on scroll or window blur
+  useEffect(() => {
+    if (!isPopover) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && actionRef.current?.contains(target)) return;
+      actionsRef.current?.cancel();
+      setSelectionState(null);
+      setNote("");
+    };
+    view.document.addEventListener("pointerdown", handlePointerDown, true);
+    return () => {
+      view.document.removeEventListener("pointerdown", handlePointerDown, true);
+    };
+  }, [isPopover, view]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes pointer, scroll, keyboard, and selection events on the issue scroll container
   useEffect(() => {
     if (!viewport || disabled) return;
     const clear = () => {
+      if (readIsPopover()) return;
       setSelectionState(null);
       setNote("");
     };
@@ -481,11 +537,13 @@ export function IssueSelectionToolbar({
         {canComment ? (
           <button
             type="button"
-            className={rowClassName}
+            disabled={commentDisabled}
+            className={`${rowClassName} disabled:cursor-not-allowed disabled:opacity-50`}
             onClick={() => {
               const markdown = commentQuote();
-              finishAndClearSelection();
-              onQuoteInComment(markdown);
+              if (onQuoteInComment(markdown)) {
+                finishAndClearSelection();
+              }
             }}
           >
             <MessageSquareIcon

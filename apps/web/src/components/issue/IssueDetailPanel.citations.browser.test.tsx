@@ -191,7 +191,7 @@ function LinkedThreadToolbarHarness({
         resetKey="issue-42"
         canComment={false}
         threads={threads}
-        onQuoteInComment={() => undefined}
+        onQuoteInComment={() => true}
         onQuoteInThread={onQuoteInThread}
         onQuoteInNewThread={() => undefined}
       />

@@ -32,7 +32,7 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 
 export interface IssueCommentComposerHandle {
-  readonly insertQuote: (markdown: string) => void;
+  readonly insertQuote: (markdown: string) => boolean;
 }
 
 /** The thread composer's card, floating over the issue's timeline, with a comment as its message. */
@@ -63,9 +63,9 @@ export function IssueCommentComposer({
   const locked = blocked !== null || submitting;
   useImperativeHandle(ref, () => ({
     insertQuote: (markdown: string) => {
-      if (locked) return;
+      if (locked) return false;
       const current = registry.get(draftAtom);
-      if (current.posting) return;
+      if (current.posting) return false;
       const next = mergeQuotedTextIntoDraft(current.body, markdown);
       flushSync(() => editIssueCommentDraft(registry, draftAtom, { body: next }));
       const textarea = textareaRef.current;
@@ -73,6 +73,7 @@ export function IssueCommentComposer({
         textarea.focus();
         textarea.setSelectionRange(next.length, next.length);
       }
+      return true;
     },
   }));
   const speech = useTextFieldSpeech({
