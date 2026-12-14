@@ -8,6 +8,7 @@ export type SkillParams = {
   readonly skillPath?: string;
   readonly initialFile?: string;
   readonly sourceThreadId?: string;
+  readonly sourceProjectId?: string;
   readonly initialSummary?: SkillCatalogItem;
 };
 
@@ -15,6 +16,7 @@ export function skillChipParams(
   environmentId: string,
   skill: { readonly name: string; readonly path?: string },
   sourceThreadId?: string,
+  sourceProjectId?: string,
 ): SkillParams {
   return {
     environmentId,
@@ -22,6 +24,7 @@ export function skillChipParams(
     skillName: skill.name,
     ...(skill.path ? { skillPath: skill.path } : {}),
     ...(sourceThreadId ? { sourceThreadId } : {}),
+    ...(sourceProjectId ? { sourceProjectId } : {}),
   };
 }
 

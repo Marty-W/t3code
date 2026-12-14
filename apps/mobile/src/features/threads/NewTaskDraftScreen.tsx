@@ -1059,7 +1059,12 @@ export function NewTaskDraftScreen(props: {
                 navigation.dispatch(
                   StackActions.push(
                     "Skill",
-                    skillChipParams(String(selectedProject.environmentId), skill),
+                    skillChipParams(
+                      String(selectedProject.environmentId),
+                      skill,
+                      undefined,
+                      String(selectedProject.id),
+                    ),
                   ),
                 );
               }}

@@ -70,7 +70,129 @@ it("follows supporting files from the active document and returns to SKILL.md", 
     kind: "supporting-file",
     relativePath: skill.workspace.skillMdPath,
   });
+  expect(link("../skill.md", guide)).toEqual({
+    kind: "supporting-file",
+    relativePath: skill.workspace.skillMdPath,
+  });
   expect(link(guide)).toEqual({ kind: "supporting-file", relativePath: guide });
+});
+
+it("handles directory links, deepest sibling dirs, case-insensitive skill.md, and Windows paths", () => {
+  expect(link("../other-skill/")).toEqual({ kind: "skill", skill: sibling });
+  expect(link("../other-skill/skill.md")).toEqual({ kind: "skill", skill: sibling });
+  const rootSkill: SkillCatalogItem = {
+    id: "core:alpha",
+    name: "alpha",
+    origin: "core",
+    rawPath: "/openbot/skill-sources/SKILL.md",
+    workspace: {
+      projectId: repo.id,
+      cwd: "/openbot/skill-sources",
+      relativeDir: "",
+      skillMdPath: "SKILL.md",
+    },
+    description: "",
+    descBytes: 0,
+    providers: [],
+    enabled: true,
+    invoke: "auto",
+  };
+  const beta: SkillCatalogItem = {
+    ...rootSkill,
+    id: "core:beta",
+    name: "beta",
+    rawPath: "/openbot/skill-sources/beta/SKILL.md",
+    workspace: {
+      projectId: repo.id,
+      cwd: "/openbot/skill-sources",
+      relativeDir: "beta",
+      skillMdPath: "beta/SKILL.md",
+    },
+  };
+  const gamma: SkillCatalogItem = {
+    ...rootSkill,
+    id: "core:gamma",
+    name: "gamma",
+    rawPath: "/openbot/skill-sources/gamma/SKILL.md",
+    workspace: {
+      projectId: repo.id,
+      cwd: "/openbot/skill-sources",
+      relativeDir: "gamma",
+      skillMdPath: "gamma/SKILL.md",
+    },
+  };
+  expect(
+    resolveSkillMarkdownLink({
+      href: "../beta/references/doc.md",
+      skill: gamma,
+      activeFilePath: gamma.workspace!.skillMdPath,
+      supportingFiles: [],
+      catalogItems: [rootSkill, beta, gamma],
+    }),
+  ).toEqual({ kind: "skill", skill: beta, initialFile: "beta/references/doc.md" });
+  expect(
+    resolveSkillMarkdownLink({
+      href: "../README.md",
+      skill: gamma,
+      activeFilePath: gamma.workspace!.skillMdPath,
+      supportingFiles: [],
+      catalogItems: [rootSkill, beta, gamma],
+    }),
+  ).toEqual({ kind: "unhandled" });
+
+  const winSkill: SkillCatalogItem = {
+    id: "repo-local:b:deploy",
+    name: "deploy",
+    origin: "repo-local",
+    rawPath: "C:\\Work\\repo-b\\.agents\\skills\\deploy\\SKILL.md",
+    workspace: {
+      projectId: other.id,
+      cwd: "C:\\Work\\repo-b",
+      relativeDir: ".agents/skills/deploy",
+      skillMdPath: ".agents/skills/deploy/SKILL.md",
+    },
+    description: "",
+    descBytes: 0,
+    providers: [],
+    enabled: true,
+    invoke: "auto",
+  };
+  const winA: SkillCatalogItem = {
+    ...winSkill,
+    id: "repo-local:a:deploy",
+    rawPath: "C:\\Work\\repo-a\\.agents\\skills\\deploy\\SKILL.md",
+    workspace: {
+      projectId: repo.id,
+      cwd: "C:\\Work\\repo-a",
+      relativeDir: ".agents/skills/deploy",
+      skillMdPath: ".agents/skills/deploy/SKILL.md",
+    },
+  };
+  expect(
+    resolveSkillChipTarget({
+      name: "deploy",
+      path: "c:/Work/repo-b/.agents/skills/deploy",
+      catalogItems: [winA, winSkill],
+    }),
+  ).toBe(winSkill);
+  expect(
+    resolveSkillMarkdownLink({
+      href: "c:/Work/repo-b/.agents/skills/deploy/references/guide.md",
+      skill: winSkill,
+      activeFilePath: winSkill.workspace!.skillMdPath,
+      supportingFiles: [
+        {
+          name: "guide.md",
+          relativePath: ".agents/skills/deploy/references/guide.md",
+          skillRelativePath: "references/guide.md",
+        },
+      ],
+      catalogItems: [winA, winSkill],
+    }),
+  ).toEqual({
+    kind: "supporting-file",
+    relativePath: ".agents/skills/deploy/references/guide.md",
+  });
 });
 
 it("jumps to sibling skills and opens nested links at the destination workspace path", () => {
@@ -132,6 +254,27 @@ it("resolves a composer chip by id, then installed or workspace path, then canon
     skillName: "T3-pstack:RECALL",
   });
   expect(resolveSkillChipTarget({ catalogItems, name: draft.skillName })).toBe(skill);
+  expect(resolveSkillChipTarget({ catalogItems, skillId: params.skillId })).toBe(sibling);
+  expect(resolveSkillChipTarget({ catalogItems, skillId: draft.skillId })).toBe(skill);
+  const dupRepo: SkillCatalogItem = {
+    ...skill,
+    id: "repo-local:other:recall",
+    origin: "repo-local",
+    rawPath: "/other/.agents/skills/recall/SKILL.md",
+    workspace: {
+      projectId: other.id,
+      cwd: other.workspaceRoot,
+      relativeDir: ".agents/skills/recall",
+      skillMdPath: ".agents/skills/recall/SKILL.md",
+    },
+  };
+  expect(
+    resolveSkillChipTarget({
+      catalogItems: [skill, dupRepo],
+      name: "recall",
+      preferredProjectId: other.id,
+    }),
+  ).toBe(dupRepo);
   expect(resolveSkillChipTarget({ catalogItems, name: "missing" })).toBeNull();
 });
 

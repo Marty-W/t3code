@@ -42,8 +42,12 @@ import {
   pickSkillEditProject,
   type SkillCitationDraft,
 } from "./skillCitation";
-import { resolveSkillChipTarget, resolveSkillMarkdownLink } from "./skillLinks";
-import { skillParamsKey, type SkillParams } from "./skillParams";
+import {
+  resolveSkillChipTarget,
+  resolveSkillLinkTargetPath,
+  resolveSkillMarkdownLink,
+} from "./skillLinks";
+import { skillChipParams, skillParamsKey, type SkillParams } from "./skillParams";
 import type { SkillCatalogItem } from "./skillTypes";
 import { useSkillDocument } from "./useSkillDocument";
 import { useSkillsCatalog } from "./useSkillsCatalog";
@@ -65,6 +69,7 @@ function SkillReader({
   initialSummary,
   initialFile,
   sourceThreadId,
+  sourceProjectId,
 }: SkillParams) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -82,6 +87,7 @@ function SkillReader({
           skillId,
           name: skillName,
           path: skillPath,
+          preferredProjectId: sourceProjectId,
           catalogItems: catalog.items,
         });
   const { state, refresh, selectFile } = useSkillDocument({
@@ -155,15 +161,47 @@ function SkillReader({
           initialSummary: resolved.skill,
           initialFile: resolved.initialFile,
           sourceThreadId,
+          sourceProjectId,
         }),
       );
       return true;
+    }
+    if (catalog.isLoading) {
+      const targetPath = resolveSkillLinkTargetPath({
+        href,
+        skill: state.skill,
+        activeFilePath: state.activeFilePath,
+      });
+      if (targetPath && /(?:^|\/)skill\.md$/i.test(targetPath)) {
+        const siblingName = fileBasename(targetPath.replace(/\/skill\.md$/i, ""));
+        navigation.dispatch(
+          StackActions.push(
+            "Skill",
+            skillChipParams(
+              environmentId,
+              { name: siblingName, path: targetPath },
+              sourceThreadId,
+              sourceProjectId,
+            ),
+          ),
+        );
+        return true;
+      }
     }
     return false;
   }
 
   const workspace = skill?.workspace;
-  const document = state.status === "ready" || state.status === "error" ? state : null;
+  const supportingFiles =
+    state.status === "ready" || state.status === "error"
+      ? state.supportingFiles
+      : state.status === "loading"
+        ? (state.supportingFiles ?? [])
+        : [];
+  const activeFile =
+    state.status === "ready" || state.status === "error" || state.status === "loading"
+      ? state.activeFilePath
+      : null;
   return (
     <View className="flex-1 bg-screen">
       <AppBar
@@ -202,9 +240,8 @@ function SkillReader({
                 {skill.rawPath}
               </Text>
               {workspace &&
-              document &&
-              (document.supportingFiles.length > 0 ||
-                document.activeFilePath !== workspace.skillMdPath) ? (
+              activeFile &&
+              (supportingFiles.length > 0 || activeFile !== workspace.skillMdPath) ? (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -212,14 +249,14 @@ function SkillReader({
                 >
                   <Chip
                     label={fileBasename(workspace.skillMdPath)}
-                    selected={document.activeFilePath === workspace.skillMdPath}
+                    selected={activeFile === workspace.skillMdPath}
                     onPress={() => selectFile(workspace.skillMdPath)}
                   />
-                  {document.supportingFiles.map((file) => (
+                  {supportingFiles.map((file) => (
                     <Chip
                       key={file.relativePath}
                       label={file.skillRelativePath}
-                      selected={document.activeFilePath === file.relativePath}
+                      selected={activeFile === file.relativePath}
                       onPress={() => selectFile(file.relativePath)}
                     />
                   ))}
@@ -252,7 +289,9 @@ function SkillReader({
                   title={gt`Environment offline`}
                   detail={gt`Reconnect to read this skill.`}
                 />
-              ) : state.status === "loading" || (state.status === "idle" && catalog.isLoading) ? (
+              ) : state.status === "loading" ||
+                ((state.status === "idle" || state.status === "metadata-only") &&
+                  catalog.isLoading) ? (
                 <AppActivityIndicator />
               ) : state.status === "metadata-only" ? (
                 <>
@@ -302,6 +341,8 @@ function ReaderCitation(props: {
   readonly onClose: () => void;
   readonly onNewThread: ((markdown: string) => void) | null;
 }) {
+  const gt = useGT();
+  const navigation = useNavigation();
   const openThread = useOpenLinkedThread();
   const threads = useThreadShells();
   const { environmentId, sourceThreadId } = props;
@@ -310,17 +351,35 @@ function ReaderCitation(props: {
         (thread) => thread.environmentId === environmentId && thread.id === sourceThreadId,
       )
     : null;
+  const sourceThread = sourceThreadId
+    ? { id: sourceThreadId, title: source?.title || gt`Current thread` }
+    : null;
   return (
     <SkillCitationSheet
       skill={props.skill}
       citation={props.citation}
-      sourceThread={source ? { id: source.id, title: source.title } : null}
+      sourceThread={sourceThread}
       canQuoteInNewThread={props.onNewThread !== null}
       onClose={props.onClose}
       onQuoteInThread={(threadId, markdown) => {
         const key = scopedThreadKey(environmentId, ThreadId.make(threadId));
         fillDraft(key, mergeQuotedTextIntoDraft(getComposerDraftSnapshot(key).text, markdown));
         props.onClose();
+        const routes = navigation.getState()?.routes ?? [];
+        const existingIndex = routes.findLastIndex((route) => {
+          const params = route.params as
+            | { readonly environmentId?: unknown; readonly threadId?: unknown }
+            | undefined;
+          return (
+            route.name === "Thread" &&
+            params?.environmentId === String(environmentId) &&
+            params?.threadId === threadId
+          );
+        });
+        if (existingIndex >= 0 && existingIndex < routes.length - 1) {
+          navigation.dispatch(StackActions.pop(routes.length - 1 - existingIndex));
+          return;
+        }
         openThread({ environmentId, threadId });
       }}
       onQuoteInNewThread={(markdown) => props.onNewThread?.(markdown)}

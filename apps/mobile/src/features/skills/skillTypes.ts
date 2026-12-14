@@ -143,6 +143,7 @@ export type SkillDocumentState =
       readonly status: "loading";
       readonly skill: SkillCatalogItem;
       readonly activeFilePath: string;
+      readonly supportingFiles?: ReadonlyArray<SkillSupportingFile>;
     }
   | (ActiveSkillDocument & {
       readonly status: "ready";

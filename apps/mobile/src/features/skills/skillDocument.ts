@@ -158,10 +158,19 @@ export function useSkillDocumentWithIo({
   if (skill && !skill.workspace) {
     state = metadataOnly(skill);
   } else if (skill && activeFilePath !== null) {
+    const previousSupportingFiles =
+      result && result.state.status !== "metadata-only" && result.state.skill.id === skill.id
+        ? result.state.supportingFiles
+        : undefined;
     state =
       result?.sequence === request.sequence
         ? { ...result.state, skill }
-        : { status: "loading", skill, activeFilePath };
+        : {
+            status: "loading",
+            skill,
+            activeFilePath,
+            ...(previousSupportingFiles ? { supportingFiles: previousSupportingFiles } : {}),
+          };
   }
   function selectFile(relativePath: string) {
     if (activeFilePath === null) return;

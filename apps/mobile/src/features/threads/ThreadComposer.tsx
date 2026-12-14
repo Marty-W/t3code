@@ -969,6 +969,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                             String(props.environmentId),
                             skill,
                             props.isDraft ? undefined : String(props.selectedThread.id),
+                            String(props.selectedThread.projectId),
                           ),
                         ),
                       );

@@ -410,6 +410,7 @@ export function FileMarkdownPreview(props: {
         environmentId={props.environmentId}
         path={props.relativePath}
         threadId={props.threadId}
+        onCiteText={props.onCiteText}
         onRefresh={props.onRefresh}
       />
     );
@@ -451,6 +452,7 @@ function LargeMarkdownSourceFallback(props: {
   readonly environmentId: EnvironmentId;
   readonly path: string;
   readonly threadId: ThreadId | null;
+  readonly onCiteText?: (selectedText: string) => void;
   readonly onRefresh?: () => Promise<void> | void;
 }) {
   const gt = useGT();
@@ -461,7 +463,7 @@ function LargeMarkdownSourceFallback(props: {
     readonly startLine: number;
     readonly endLine: number;
   } | null>(null);
-  const annotationsEnabled = props.threadId !== null;
+  const annotationsEnabled = props.threadId !== null || props.onCiteText !== undefined;
   const selectedRowIds =
     annotationsEnabled && selectedRange
       ? Array.from({ length: selectedRange.endLine - selectedRange.startLine + 1 }, (_, index) =>
@@ -485,7 +487,17 @@ function LargeMarkdownSourceFallback(props: {
     setSelectedRange({ startLine: line, endLine: line });
   };
   const openComment = () => {
-    if (!selectedRange || props.threadId === null) return;
+    if (!selectedRange) return;
+    if (props.onCiteText) {
+      const selectedText = props.contents
+        .split(/\r?\n/)
+        .slice(selectedRange.startLine - 1, selectedRange.endLine)
+        .join("\n");
+      setSelectedRange(null);
+      props.onCiteText(selectedText);
+      return;
+    }
+    if (props.threadId === null) return;
     const target = buildFileCommentTarget({
       filePath: props.path,
       contents: props.contents,

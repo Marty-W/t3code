@@ -136,3 +136,37 @@ it("abandons a pending skill read even if the old transport completes after the 
     body: "# New",
   });
 });
+
+it("retains supportingFiles while switching files on the same skill", async () => {
+  const skill = local("recall");
+  const guide = "skills/core/recall/guide.md";
+  const pendingGuide = Promise.withResolvers<string>();
+  using probe = setup({
+    async listEntries() {
+      return { entries: [{ kind: "file", path: guide }], truncated: false };
+    },
+    async readFile({ relativePath }) {
+      const contents = relativePath === guide ? await pendingGuide.promise : "# Recall";
+      return { relativePath, contents, byteLength: contents.length, truncated: false };
+    },
+  });
+  await probe.render(skill);
+  expect(probe.document.state).toMatchObject({
+    status: "ready",
+    supportingFiles: [{ relativePath: guide }],
+  });
+  await act(async () => {
+    probe.document.selectFile(guide);
+  });
+  expect(probe.document.state).toMatchObject({
+    status: "loading",
+    activeFilePath: guide,
+    supportingFiles: [{ relativePath: guide }],
+  });
+  await act(async () => pendingGuide.resolve("# Guide"));
+  expect(probe.document.state).toMatchObject({
+    status: "ready",
+    activeFilePath: guide,
+    body: "# Guide",
+  });
+});
