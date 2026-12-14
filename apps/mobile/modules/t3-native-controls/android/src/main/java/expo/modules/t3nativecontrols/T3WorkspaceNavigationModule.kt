@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,6 +105,9 @@ class T3WorkspaceNavigationModule : Module() {
       Prop("containerColor") { view: T3WorkspaceNavigationView, value: Int ->
         view.containerColor = value
       }
+      Prop("borderColor") { view: T3WorkspaceNavigationView, value: Int ->
+        view.borderColor = value
+      }
       Prop("selectedColor") { view: T3WorkspaceNavigationView, value: Int ->
         view.selectedColor = value
       }
@@ -149,6 +153,7 @@ class T3WorkspaceNavigationView(
   var safeAreaBottom by mutableStateOf(0f)
   var headerHeight by mutableStateOf(56f)
   var containerColor by mutableStateOf(0)
+  var borderColor by mutableStateOf(0)
   var selectedColor by mutableStateOf(0)
   var indicatorColor by mutableStateOf(0)
   var unselectedColor by mutableStateOf(0)
@@ -224,10 +229,11 @@ class T3WorkspaceNavigationView(
   @Composable
   private fun floatingTabs() {
     Surface(
-      modifier = Modifier.fillMaxSize().padding(8.dp),
+      modifier = Modifier.fillMaxSize(),
       shape = CircleShape,
       color = Color(containerColor),
-      shadowElevation = 6.dp,
+      border = if (borderColor != 0) BorderStroke(1.dp, Color(borderColor)) else null,
+      shadowElevation = 0.dp,
     ) {
       Row(
         modifier = Modifier.fillMaxSize().selectableGroup(),
@@ -246,17 +252,22 @@ class T3WorkspaceNavigationView(
                 role = Role.Tab,
                 onClick = { onTabSelected(mapOf("tab" to tab)) },
               )
-              .semantics { contentDescription = expandedTabTitle(tab) }
-              .padding(4.dp)
-              .background(if (selected) Color(indicatorColor) else Color.Transparent, CircleShape),
+              .semantics { contentDescription = expandedTabTitle(tab) },
             contentAlignment = Alignment.Center,
           ) {
-            Icon(
-              tabIconPainter(tab),
-              contentDescription = null,
-              modifier = Modifier.size((24 * textScale).dp),
-              tint = tint,
-            )
+            Box(
+              modifier = Modifier
+                .size(width = (42 * textScale).dp, height = (36 * textScale).dp)
+                .background(if (selected) Color(indicatorColor) else Color.Transparent, CircleShape),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                tabIconPainter(tab),
+                contentDescription = null,
+                modifier = Modifier.size((22 * textScale).dp),
+                tint = tint,
+              )
+            }
           }
         }
       }

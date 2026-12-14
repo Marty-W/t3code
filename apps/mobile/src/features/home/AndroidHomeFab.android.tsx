@@ -1,5 +1,7 @@
+import { useGT } from "gt-react-native";
 import { use, useCallback, useRef, useState, type ComponentProps } from "react";
 import {
+  Pressable,
   useWindowDimensions,
   View,
   type NativeScrollEvent,
@@ -7,6 +9,7 @@ import {
 } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollComposeButton } from "../../components/ScrollComposeButton.android";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   androidHomeFabPosition,
   type AndroidHomeFabLayout as SharedAndroidHomeFabLayout,
@@ -15,6 +18,7 @@ import { useWorkspaceState } from "../../state/workspace";
 import { FabScrollContext, FabSuppressionContext, FabTopContext } from "./FabScrollContext";
 import { updateFabScroll } from "./fab-scroll";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
+import { floatingWorkspaceNavigationColors } from "../layout/workspace/android-workspace-navigation-colors";
 import {
   WorkspaceTabsContext,
   useWorkspaceTabControls,
@@ -33,9 +37,10 @@ import {
 } from "../settings/appearance/AppearancePreferencesProvider";
 
 export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidHomeFabLayout>) {
+  const gt = useGT();
   const floatingTabsEnabled = useAndroidFloatingTabs();
   const insets = useSafeAreaInsets();
-  const { appearance } = useAppearancePreferences();
+  const { appearance, themeVariables } = useAppearancePreferences();
   const { fontScale } = useWindowDimensions();
   const [layoutWidth, setLayoutWidth] = useState<number | null>(null);
   const { state } = useWorkspaceState();
@@ -82,6 +87,8 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
     (!props.sidebar || floatingTabsEnabled) &&
     state.hasConnections;
   const showFab = fabActive && !keyboardVisible && floatingWidth !== null;
+  const floatingColors =
+    showFab && floatingTabsEnabled ? floatingWorkspaceNavigationColors(themeVariables) : null;
   const fabPosition = androidHomeFabPosition(insets.bottom, props.sidebar);
   const bottomClearance = floatingTabsEnabled
     ? insets.bottom + FLOATING_TABS.bottom + FLOATING_TABS.edge + size
@@ -114,18 +121,41 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
           </FabTopContext>
         </FabScrollContext>
       </WorkspaceTabsContext>
-      {showFab ? (
+      {floatingColors ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`New thread`}
+          android_ripple={{ borderless: false }}
+          onPress={props.onStartNewTask}
+          style={{
+            position: "absolute",
+            ...floatingTabsComposePosition(insets.bottom, size, props.paneWidth),
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: floatingColors.actionColor,
+            borderWidth: 1,
+            borderColor: floatingColors.borderColor,
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
+          }}
+        >
+          <SymbolView
+            name="square.and.pencil"
+            size={22 * scale}
+            tintColor={floatingColors.actionContentColor}
+            type="monochrome"
+          />
+        </Pressable>
+      ) : showFab ? (
         <ScrollComposeButton
           key={`${appearance.baseFontSize}:${fontScale}:${floatingWidth}`}
           size={size}
-          expanded={floatingTabsEnabled ? false : expanded}
+          expanded={expanded}
           onPress={props.onStartNewTask}
           className="absolute"
-          style={
-            floatingTabsEnabled
-              ? floatingTabsComposePosition(insets.bottom, size, props.paneWidth)
-              : fabPosition
-          }
+          style={fabPosition}
         />
       ) : null}
     </View>

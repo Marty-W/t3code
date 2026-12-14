@@ -55,6 +55,7 @@ interface NativeNavigationProps extends ViewProps {
   readonly safeAreaBottom: number;
   readonly headerHeight: number;
   readonly containerColor: number;
+  readonly borderColor: number;
   readonly selectedColor: number;
   readonly indicatorColor: number;
   readonly unselectedColor: number;
@@ -108,8 +109,15 @@ export function AndroidWorkspaceNavigation(props: {
   const rail = Boolean(props.rail);
   const floating = !rail && Boolean(props.floating);
   const tabs = [...visibleNavigationTabs(order, hidden, rail ? 5 : 4), "settings" as const];
-  const { containerColor, indicatorColor, selectedColor, unselectedColor } =
-    androidWorkspaceNavigationColors(colors, rail, floating);
+  const {
+    containerColor,
+    borderColor,
+    indicatorColor,
+    selectedColor,
+    unselectedColor,
+    actionColor,
+    actionContentColor,
+  } = androidWorkspaceNavigationColors(colors, rail, floating);
   const selectedTab = selectedNavigationTab(
     order,
     workspace.state.selectedTab,
@@ -119,7 +127,7 @@ export function AndroidWorkspaceNavigation(props: {
   );
   // FloatingWorkspaceTabs starts the bar at the left inset, so a cutout narrows the room.
   const barWidth = floatingTabsBarWidth(props.paneWidth ?? window.width, insets.left);
-  const metrics = floatingTabsMetrics(tabs.length, scale, fabSize, barWidth, props.fillWidth);
+  const metrics = floatingTabsMetrics(tabs.length, scale, fabSize, barWidth);
   if (!rail && keyboardVisible) return null;
 
   return (
@@ -149,11 +157,12 @@ export function AndroidWorkspaceNavigation(props: {
         safeAreaBottom={insets.bottom}
         headerHeight={toolbar.height}
         containerColor={nativeColor(containerColor)}
+        borderColor={nativeColor(borderColor)}
         selectedColor={nativeColor(selectedColor)}
         indicatorColor={nativeColor(indicatorColor)}
         unselectedColor={nativeColor(unselectedColor)}
-        actionColor={nativeColor(colors["--color-primary"])}
-        actionContentColor={nativeColor(colors["--color-primary-foreground"])}
+        actionColor={nativeColor(actionColor)}
+        actionContentColor={nativeColor(actionContentColor)}
         onTabSelected={(event) => {
           Keyboard.dismiss();
           const tab = event.nativeEvent.tab;

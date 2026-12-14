@@ -6,17 +6,47 @@ import {
   type MobileThemeVariables,
 } from "../../../lib/mobileTheme";
 
-// A dark page swallows the native shadow, so the fill alone has to lift the pill off the page
-// and off the cards it floats over.
-function floatingContainerColor(colors: MobileThemeVariables) {
+export function floatingWorkspaceNavigationColors(colors: MobileThemeVariables) {
   const screen = colors["--color-screen"];
-  const fill = flattenThemeColor(colors["--color-secondary"], screen);
-  if (!isDarkThemeColor(screen)) return fill;
-  return themeColorWithContrast(
-    fill,
-    [screen, flattenThemeColor(colors["--color-grouped-card"], screen)],
-    1.25,
+  const dark = isDarkThemeColor(screen);
+  const containerColor = flattenThemeColor(
+    colors["--color-composer-surface"] ?? colors["--color-secondary"],
+    screen,
   );
+  const border = flattenThemeColor(colors["--color-border"], screen);
+  const indicatorColor = flattenThemeColor(
+    themeColorWithAlpha(colors["--color-foreground"], dark ? 0.1 : 0.07),
+    containerColor,
+  );
+  const actionColor = flattenThemeColor(
+    themeColorWithAlpha(colors["--color-primary"], dark ? 0.2 : 0.12),
+    containerColor,
+  );
+  return {
+    containerColor,
+    borderColor: dark
+      ? themeColorWithContrast(
+          border,
+          [screen, flattenThemeColor(colors["--color-grouped-card"], screen)],
+          1.25,
+        )
+      : border,
+    indicatorColor,
+    selectedColor: themeColorWithContrast(
+      flattenThemeColor(colors["--color-foreground"], indicatorColor),
+      [indicatorColor, containerColor],
+    ),
+    unselectedColor: themeColorWithContrast(
+      flattenThemeColor(colors["--color-foreground-muted"], containerColor),
+      containerColor,
+      3.5,
+    ),
+    actionColor,
+    actionContentColor: themeColorWithContrast(
+      flattenThemeColor(colors["--color-primary-text"], actionColor),
+      actionColor,
+    ),
+  };
 }
 
 export function androidWorkspaceNavigationColors(
@@ -24,33 +54,27 @@ export function androidWorkspaceNavigationColors(
   rail: boolean,
   floating = false,
 ) {
+  if (floating && !rail) return floatingWorkspaceNavigationColors(colors);
   const screen = colors["--color-screen"];
   const header = flattenThemeColor(colors["--color-header"], screen);
   const containerColor = rail
     ? header
-    : floating
-      ? floatingContainerColor(colors)
-      : flattenThemeColor(themeColorWithAlpha(colors["--color-header-foreground"], 0.05), header);
-  // The lifted dark pill already took the secondary fill's place, so its indicator lifts further.
+    : flattenThemeColor(themeColorWithAlpha(colors["--color-header-foreground"], 0.05), header);
   const indicatorColor = themeColorWithContrast(
-    floating && isDarkThemeColor(screen)
-      ? containerColor
-      : flattenThemeColor(colors["--color-secondary"], containerColor),
+    flattenThemeColor(colors["--color-secondary"], containerColor),
     containerColor,
     1.5,
   );
   return {
     containerColor,
+    borderColor: "transparent",
     indicatorColor,
     selectedColor: themeColorWithContrast(
       flattenThemeColor(colors["--color-secondary-foreground"], indicatorColor),
       [indicatorColor, containerColor],
     ),
-    unselectedColor: floating
-      ? themeColorWithContrast(
-          flattenThemeColor(colors["--color-secondary-foreground"], containerColor),
-          containerColor,
-        )
-      : flattenThemeColor(colors["--color-header-foreground"], containerColor),
+    unselectedColor: flattenThemeColor(colors["--color-header-foreground"], containerColor),
+    actionColor: colors["--color-primary"],
+    actionContentColor: colors["--color-primary-foreground"],
   };
 }
