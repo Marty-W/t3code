@@ -18,6 +18,7 @@ import { AndroidHeaderIconButton } from "./AndroidScreenHeader.android";
 import type { AppBarAction } from "./AppBar.types";
 import { AppText } from "./AppText";
 import { NativeAppBar } from "./NativeAppBar.android";
+import { useAndroidControlSizing } from "./useAndroidControlSizing";
 import { useControlTheme } from "./useControlTheme";
 import { useToolbarLayout } from "./useToolbarLayout";
 
@@ -139,6 +140,7 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
   const searching = search?.active === true;
   const { colors } = useControlTheme();
   const tint = colors["--color-header-foreground"];
+  const { buttonSize } = useAndroidControlSizing();
   const { height, paddingTop, paddingBottom } = useToolbarLayout();
   const filterMenu = filter ? (
     <AndroidAnchoredMenu
@@ -196,7 +198,9 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
                 <View
                   collapsable={false}
                   className={props.actions?.length ? "flex-row items-center" : "justify-center"}
-                  style={{ height: ACTION_SIZE }}
+                  style={{
+                    height: props.actions?.length ? Math.max(ACTION_SIZE, buttonSize) : ACTION_SIZE,
+                  }}
                 >
                   {props.titleContent ?? (
                     <AppText textRole="title" numberOfLines={1} className="text-header-foreground">

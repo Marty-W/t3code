@@ -17,6 +17,7 @@ import {
   setComposerDraftText,
 } from "../../state/use-composer-drafts";
 import { useWorkspaceEnvironments } from "../../state/workspace";
+import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -57,6 +58,7 @@ export function SkillsScreen(props: {
   const messages = useMessages();
   const workspace = useWorkspaceTabControls()!;
   const tab = useWorkspaceTabsSelector((state) => state.tabs.skills)!;
+  const { openWorkspaceTab } = useAdaptiveWorkspaceLayout();
   const selectDetail = useSelectWorkspaceDetail();
   const connected = useWorkspaceEnvironments().filter((env) => env.connectionState === "connected");
   const [chosenEnvironment, setEnvironment] = useState<EnvironmentId | null>(null);
@@ -238,6 +240,14 @@ export function SkillsScreen(props: {
                       if (!env || env === active) return;
                       setEnvironment(env.environmentId);
                       setProvider("all");
+                      if (
+                        props.selectedSkillKey &&
+                        !props.selectedSkillKey.startsWith(
+                          skillParamsKey({ environmentId: env.environmentId, skillId: "" }),
+                        )
+                      ) {
+                        openWorkspaceTab("skills", { columns: false });
+                      }
                       scrollTo(0);
                     }}
                   />
@@ -304,22 +314,40 @@ export function SkillsScreen(props: {
             <EmptyState
               variant="plain"
               title={
-                catalog.error
-                  ? gt`Could not load skills`
-                  : catalog.items.length
-                    ? gt`No matching skills`
+                catalog.items.length
+                  ? gt`No matching skills`
+                  : catalog.error
+                    ? gt`Could not load skills`
                     : gt`No skills yet`
               }
               detail={
-                catalog.error ??
-                (catalog.items.length
+                catalog.items.length
                   ? gt`Try a different search or filter.`
-                  : projects.length
-                    ? gt`Create a skill in one of your projects.`
-                    : gt`Add a project to create a skill.`)
+                  : (catalog.error ??
+                    (projects.length
+                      ? gt`Create a skill in one of your projects.`
+                      : gt`Add a project to create a skill.`))
               }
-              actionLabel={createAction.disabled ? undefined : createAction.accessibilityLabel}
-              onAction={createAction.onPress}
+              actionLabel={
+                catalog.items.length
+                  ? customized
+                    ? gt`Reset filters`
+                    : undefined
+                  : catalog.error
+                    ? gt`Retry`
+                    : createAction.disabled
+                      ? undefined
+                      : createAction.accessibilityLabel
+              }
+              onAction={
+                catalog.items.length
+                  ? customized
+                    ? () => onSelect("reset")
+                    : undefined
+                  : catalog.error
+                    ? catalog.refresh
+                    : createAction.onPress
+              }
             />
           )
         }

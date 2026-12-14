@@ -73,7 +73,17 @@ export function moveNavigationTab(
 ): readonly NavigationTab[] {
   const order = [...resolveNavigationTabOrder(saved)];
   const from = order.indexOf(tab);
-  const to = Math.max(0, Math.min(order.length - 1, position));
+  let to = Math.max(0, Math.min(order.length - 1, position));
+  if (!isSharedSlotTab(tab) && to !== from) {
+    const displaced = order[to];
+    if (displaced && isSharedSlotTab(displaced)) {
+      const step = to > from ? 1 : -1;
+      const next = order[to + step];
+      if (next && isSharedSlotTab(next)) {
+        to += step;
+      }
+    }
+  }
   order.splice(from, 1);
   order.splice(to, 0, tab);
   return order;

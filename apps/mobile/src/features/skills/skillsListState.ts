@@ -33,21 +33,56 @@ export function matchesSkillOriginFilter(origin: SkillOrigin, filter: SkillOrigi
   );
 }
 
+export function resolveSkillForProvider(
+  item: SkillCatalogItem,
+  provider: SkillProviderFilter,
+): SkillCatalogItem {
+  if (provider === "all") return item;
+  const state = item.providerStates?.[provider];
+  if (!state) return item;
+  if (
+    state.enabled === item.enabled &&
+    state.invoke === item.invoke &&
+    state.descBytes === item.descBytes
+  ) {
+    return item;
+  }
+  return {
+    ...item,
+    enabled: state.enabled,
+    invoke: state.invoke,
+    descBytes: state.descBytes,
+  };
+}
+
 export function filterSkillsCatalog(
   items: readonly SkillCatalogItem[],
   filter: SkillListFilter,
 ): readonly SkillCatalogItem[] {
   const query = filter.query.trim().toLowerCase();
-  return items.filter(
-    (item) =>
-      matchesSkillOriginFilter(item.origin, filter.origin) &&
-      (filter.invoke === "all" || item.invoke === filter.invoke) &&
-      (filter.provider === "all" || item.providers.includes(filter.provider)) &&
-      (!query ||
-        [item.name, item.description, item.rawPath, item.workspace?.relativeDir, item.origin].some(
-          (value) => value?.toLowerCase().includes(query),
-        )),
-  );
+  const filtered: SkillCatalogItem[] = [];
+  for (const item of items) {
+    if (!matchesSkillOriginFilter(item.origin, filter.origin)) continue;
+    if (filter.provider !== "all" && !item.providers.includes(filter.provider)) continue;
+    const resolved = resolveSkillForProvider(item, filter.provider);
+    if (filter.invoke !== "all" && (!resolved.enabled || resolved.invoke !== filter.invoke)) {
+      continue;
+    }
+    if (
+      query &&
+      ![
+        resolved.name,
+        resolved.description,
+        resolved.rawPath,
+        resolved.workspace?.relativeDir,
+        resolved.origin,
+      ].some((value) => value?.toLowerCase().includes(query))
+    ) {
+      continue;
+    }
+    filtered.push(resolved);
+  }
+  return filtered;
 }
 
 export function formatSkillBytes(bytes: number): string {

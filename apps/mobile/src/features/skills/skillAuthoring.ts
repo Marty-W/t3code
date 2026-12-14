@@ -32,5 +32,5 @@ export function buildNewSkillDraftPrompt(input: {
       ? "Register it in skills/manifest.toml."
       : "Follow this project's skill conventions.";
   // oxlint-disable-next-line t3code/no-untranslated-copy -- This draft is an agent prompt, not interface copy.
-  return `Use writing-for-agents to author a new skill in this project. ${target}\n\nWhat the skill should do: `;
+  return `Use writing-for-agents to author a new skill in this project. ${target} Ask for any missing details about goal, trigger, and consumers.\n\nGoal, trigger, and consumers: `;
 }

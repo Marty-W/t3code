@@ -16,6 +16,7 @@ import {
   type SkillCatalogSummary,
   type SkillDiscoveryTarget,
   type SkillOrigin,
+  type SkillProviderState,
   type SkillWorkspaceIo,
   type SkillWorkspaceLocation,
   type SkillWorktreeRoot,
@@ -369,12 +370,24 @@ export function buildSkillsCatalog(input: {
   const entries = [...catalog.values()]
     .map((entry) => {
       const { winner, description, providerStates } = entry;
+      const descBytes = utf8ByteLength(description);
+      const resolvedProviderStates = Object.fromEntries(
+        [...providerStates.entries()].map(([providerId, state]) => [
+          providerId,
+          {
+            enabled: state.enabled,
+            invoke: entry.frontmatterInvoke === "typed" ? "typed" : state.invoke,
+            descBytes: state.descBytes ?? descBytes,
+          } satisfies SkillProviderState,
+        ]),
+      );
       const item: SkillCatalogItem = {
         ...winner,
         id: winner.origin === "repo-local" ? entry.key : `${winner.origin}:${entry.key}`,
         description,
-        descBytes: utf8ByteLength(description),
+        descBytes,
         providers: [...providerStates.keys()].sort(),
+        ...(providerStates.size > 0 ? { providerStates: resolvedProviderStates } : {}),
         invoke: resolveMergedInvoke(entry),
         enabled:
           providerStates.size === 0
@@ -463,6 +476,11 @@ export function computeSkillByteSummary(
   };
 }
 
+function isMissingDirectoryError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /\bENOENT\b|no such file|does not exist|not found/i.test(message);
+}
+
 async function scan<T>(
   entries: readonly T[],
   signal: AbortSignal | undefined,
@@ -470,13 +488,28 @@ async function scan<T>(
 ) {
   const remaining = entries.entries();
   const results: DiscoveredWorkspaceSkill[][] = [];
+  let succeeded = 0;
+  let firstError: unknown;
   async function worker() {
     for (const [index, entry] of remaining) {
       if (signal?.aborted) return;
-      results[index] = await visit(entry).catch(() => []);
+      try {
+        results[index] = await visit(entry);
+        succeeded += 1;
+      } catch (error) {
+        if (isMissingDirectoryError(error)) {
+          succeeded += 1;
+        } else if (firstError === undefined) {
+          firstError = error;
+        }
+        results[index] = [];
+      }
     }
   }
   await Promise.all(Array.from({ length: Math.min(6, entries.length) }, worker));
+  if (entries.length > 0 && succeeded === 0 && firstError !== undefined && !signal?.aborted) {
+    throw firstError;
+  }
   return results.flat();
 }
 

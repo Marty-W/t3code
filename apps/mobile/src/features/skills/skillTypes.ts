@@ -32,6 +32,12 @@ export interface SkillWorktreeRoot {
   readonly cwd: string;
 }
 
+export interface SkillProviderState {
+  readonly enabled: boolean;
+  readonly invoke: "auto" | "typed";
+  readonly descBytes: number;
+}
+
 export interface SkillCatalogItem {
   readonly id: string;
   readonly name: string;
@@ -40,6 +46,7 @@ export interface SkillCatalogItem {
   readonly invoke: "auto" | "typed";
   readonly descBytes: number;
   readonly providers: ReadonlyArray<ProviderInstanceId>;
+  readonly providerStates?: Readonly<Partial<Record<ProviderInstanceId, SkillProviderState>>>;
   readonly enabled: boolean;
   readonly workspace: SkillWorkspaceLocation | null;
   readonly rawPath: string;

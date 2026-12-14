@@ -2,10 +2,12 @@ import { ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 import {
   NAVIGATION_TAB_ORDER,
+  effectiveHiddenNavigationTabs,
   enabledNavigationTabs,
   moveNavigationTab,
   navigationCustomizationAvailable,
   toggleNavigationTabVisibility,
+  visibleNavigationTabs,
 } from "../layout/workspace/navigation-tab-order";
 import {
   initialWorkspaceTabsState,
@@ -20,7 +22,11 @@ import {
   selectedSkillKeyOf,
   skillParamsKey,
 } from "./skillParams";
-import { computeSkillByteSummary } from "./skillsCatalog";
+import {
+  buildSkillsCatalog,
+  computeSkillByteSummary,
+  discoverWorkspaceSkills,
+} from "./skillsCatalog";
 import {
   DEFAULT_SKILL_LIST_FILTER,
   filterSkillsCatalog,
@@ -72,6 +78,16 @@ it("gives Skills its own customizable list and detail tab", () => {
   expect(enabledNavigationTabs(order, toggleNavigationTabVisibility(hidden, "skills"))[0]).toBe(
     "skills",
   );
+  const aboveShared = moveNavigationTab(undefined, "skills", 2);
+  expect(
+    visibleNavigationTabs(
+      aboveShared,
+      effectiveHiddenNavigationTabs([], "threads", "pullRequests"),
+    ),
+  ).toEqual(["threads", "skills", "pullRequests", "usage"]);
+  expect(
+    visibleNavigationTabs(aboveShared, effectiveHiddenNavigationTabs([], "issues", "issues")),
+  ).toEqual(["threads", "skills", "issues", "usage"]);
 });
 
 it("restores the Skills list position after cancelling its own search", () => {
@@ -109,6 +125,71 @@ it("combines origin, invocation and provider filters and groups both OpenBot sou
   expect(filtered({ provider: codex, invoke: "typed" })).toEqual([]);
 });
 
+it("filters and sizes skills using the selected provider's own enabled, invoke, and description bytes", () => {
+  const { items: built, summary } = buildSkillsCatalog({
+    projects: [],
+    providers: [
+      {
+        instanceId: codex,
+        enabled: true,
+        skills: [
+          { name: "recall", path: "/skills/recall", enabled: true, description: "hey" },
+          { name: "custom", path: "/skills/custom", enabled: true, description: "hey" },
+          { name: "off", path: "/skills/off", enabled: true, description: "hey" },
+        ],
+      },
+      {
+        instanceId: claude,
+        enabled: true,
+        skills: [
+          {
+            name: "recall",
+            path: "/skills/recall",
+            enabled: true,
+            userInvocationOnly: true,
+            description: "hello",
+          },
+          { name: "custom", path: "/skills/custom", enabled: true, description: "hello" },
+          { name: "off", path: "/skills/off", enabled: false, description: "hello" },
+        ],
+      },
+    ],
+  });
+  expect(formatSkillByteSummary(summary, claude)).toMatchObject({
+    autoSkillCount: 1,
+    autoDescBytes: 5,
+  });
+  expect(
+    filterSkillsCatalog(built, {
+      ...DEFAULT_SKILL_LIST_FILTER,
+      provider: claude,
+      invoke: "auto",
+    }).map((item) => [item.name, item.descBytes]),
+  ).toEqual([["custom", 5]]);
+  expect(
+    filterSkillsCatalog(built, {
+      ...DEFAULT_SKILL_LIST_FILTER,
+      provider: claude,
+      invoke: "typed",
+    }).map((item) => [item.name, item.descBytes]),
+  ).toEqual([["recall", 5]]);
+});
+
+it("surfaces discovery failures when every workspace listing rejects with a non-missing error", async () => {
+  await expect(
+    discoverWorkspaceSkills([agents], {
+      listEntries: () => Promise.reject(new Error("Server offline")),
+      readFile: () => Promise.reject(new Error("unused")),
+    }),
+  ).rejects.toThrow("Server offline");
+  await expect(
+    discoverWorkspaceSkills([agents], {
+      listEntries: () => Promise.reject(new Error("ENOENT: no such file or directory")),
+      readFile: () => Promise.reject(new Error("unused")),
+    }),
+  ).resolves.toEqual([]);
+});
+
 it("counts enabled automatic descriptions once across providers, or only for the chosen provider", () => {
   const summary = computeSkillByteSummary(items);
   expect(formatSkillByteSummary(summary, "all")).toMatchObject({
@@ -135,6 +216,7 @@ it("targets the requested active project, then agents, then another active proje
   const prompt = buildNewSkillDraftPrompt({ project: agents });
   expect(prompt).toContain("writing-for-agents");
   expect(prompt).toContain("skills/manifest.toml");
+  expect(prompt).toContain("goal, trigger, and consumers");
   expect(prompt).toMatch(/: $/);
   const local = buildNewSkillDraftPrompt({ project });
   expect(local).toContain("writing-for-agents");

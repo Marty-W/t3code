@@ -22,8 +22,14 @@ export function selectedSkillKeyOf(params: object | undefined): string | null {
 }
 
 export function selectedSkillKey(state: Pick<NavigationState, "routes" | "index">): string | null {
-  const route = state.routes[state.index];
-  return route?.name === "Skill" ? selectedSkillKeyOf(route.params) : null;
+  for (let index = state.index; index >= 0; index--) {
+    const route = state.routes[index];
+    if (!route) continue;
+    if (route.name === "Home" || !route.name.startsWith("Skill")) return null;
+    const key = selectedSkillKeyOf(route.params);
+    if (key !== null || route.name === "Skill") return key;
+  }
+  return null;
 }
 
 export function isSelectedSkillRow(
