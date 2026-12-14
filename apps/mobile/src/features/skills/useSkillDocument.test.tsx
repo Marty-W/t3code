@@ -31,8 +31,14 @@ function local(name: string): SkillCatalogItem {
 function setup(io: SkillWorkspaceIo) {
   const root = createRoot(document.createElement("div"));
   let current: ReturnType<typeof useSkillDocumentWithIo>;
-  function Probe({ skill }: { skill: SkillCatalogItem | null }) {
-    const document = useSkillDocumentWithIo({ skill, io });
+  function Probe({
+    skill,
+    initialFilePath,
+  }: {
+    skill: SkillCatalogItem | null;
+    initialFilePath?: string;
+  }) {
+    const document = useSkillDocumentWithIo({ skill, io, initialFilePath });
     useLayoutEffect(() => {
       current = document;
     });
@@ -42,8 +48,8 @@ function setup(io: SkillWorkspaceIo) {
     get document() {
       return current;
     },
-    render: (skill: SkillCatalogItem | null) =>
-      act(async () => root.render(<Probe skill={skill} />)),
+    render: (skill: SkillCatalogItem | null, initialFilePath?: string) =>
+      act(async () => root.render(<Probe skill={skill} initialFilePath={initialFilePath} />)),
     [Symbol.dispose]() {
       act(() => root.unmount());
     },
@@ -96,6 +102,14 @@ it("switches files, refreshes the selected file and clears it without I/O for me
   await probe.render(null);
   expect(probe.document.state).toEqual({ status: "idle" });
   expect(calls).toBe(before);
+  await probe.render(skill, file);
+  expect(probe.document.state).toMatchObject({
+    status: "ready",
+    activeFilePath: file,
+    body: "Updated",
+  });
+  await act(async () => probe.document.selectFile("skills/core/recall/SKILL.md"));
+  expect(probe.document.state).toMatchObject({ status: "ready", body: "# Recall" });
 });
 
 it("abandons a pending skill read even if the old transport completes after the switch", async () => {

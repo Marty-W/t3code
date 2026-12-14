@@ -42,6 +42,7 @@ import {
 } from "@t3tools/contracts";
 
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
+import { skillChipParams } from "../skills/skillParams";
 import { composerContextImportsAtom } from "../../state/use-composer-drafts";
 import { abortComposerDraftOperations } from "../../state/composerDraftOperations";
 import { composerContextSendBlockReason } from "../../lib/composerContext";
@@ -1052,6 +1053,16 @@ export function NewTaskDraftScreen(props: {
             </Text>
             <ComposerEditor
               draftKey={flow.draftKey}
+              environmentId={selectedProject.environmentId}
+              onOpenSkill={(skill) => {
+                void KeyboardController.dismiss({ animated: true });
+                navigation.dispatch(
+                  StackActions.push(
+                    "Skill",
+                    skillChipParams(String(selectedProject.environmentId), skill),
+                  ),
+                );
+              }}
               value={flow.prompt}
               onChangeText={flow.setPrompt}
               placeholder={gt`Ask anything`}

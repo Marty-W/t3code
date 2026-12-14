@@ -56,6 +56,7 @@ export type ComposerEditorProps = NativeComposerEditorProps & {
   readonly hidden?: boolean;
   readonly environmentId?: EnvironmentId;
   readonly onOpenMention?: (path: string) => void;
+  readonly onOpenSkill?: (skill: { readonly name: string; readonly path?: string }) => void;
   readonly onOpenAttachment?: (attachment: ComposerDocumentAttachment) => void;
   readonly chipsInert?: boolean;
   readonly onInertChipPress?: () => void;
@@ -66,6 +67,7 @@ export function ComposerEditor({
   hidden,
   environmentId,
   onOpenMention,
+  onOpenSkill,
   onOpenAttachment,
   chipsInert,
   onInertChipPress,
@@ -205,13 +207,16 @@ export function ComposerEditor({
   const selectedCitation = selected
     ? collectAssistantCitations(selected.source)[0]?.citation
     : undefined;
-  const selectedSkillName = selected?.source.match(/^\p{Sc}(.+)$/u)?.[1];
-  const selectedSkill = selectedSkillName
-    ? props.skills?.find((skill) => skill.name === selectedSkillName)
-    : undefined;
   const record = draft.context?.records.find(
     (entry) => entry.contextId === selectedReference?.contextId,
   );
+  const selectedSkillName =
+    record?.kind === "skill" && "name" in record
+      ? record.name
+      : selected?.source.match(/^\p{Sc}(.+)$/u)?.[1];
+  const selectedSkill = selectedSkillName
+    ? props.skills?.find((skill) => skill.name === selectedSkillName)
+    : undefined;
   const removeSelected =
     props.readOnly || props.editable === false
       ? undefined
@@ -338,14 +343,21 @@ export function ComposerEditor({
               : undefined)
           }
           {...(selectedSkill?.description ? { skillDescription: selectedSkill.description } : {})}
-          {...(selectedSkill?.path && onOpenMention
+          {...(selectedSkillName && onOpenSkill
             ? {
                 onOpenSkill: () => {
                   setSelected(null);
-                  onOpenMention(selectedSkill.path!);
+                  onOpenSkill({ name: selectedSkillName, path: selectedSkill?.path });
                 },
               }
-            : {})}
+            : selectedSkill?.path && onOpenMention
+              ? {
+                  onOpenSkill: () => {
+                    setSelected(null);
+                    onOpenMention(selectedSkill.path!);
+                  },
+                }
+              : {})}
           onOpenThread={(thread) => {
             setSelected(null);
             openThreadLink(thread);

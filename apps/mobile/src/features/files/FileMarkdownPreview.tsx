@@ -116,6 +116,9 @@ export function FileMarkdownPreview(props: {
   readonly relativePath: string;
   readonly threadId: ThreadId | null;
   readonly onRefresh?: () => Promise<void> | void;
+  readonly onLinkPress?: (href: string) => boolean | void;
+  readonly citeLabel?: string;
+  readonly onCiteText?: (selectedText: string) => void;
 }) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -263,6 +266,7 @@ export function FileMarkdownPreview(props: {
     openMedia(href, true);
   };
   const onLinkPress = (href: string) => {
+    if (props.onLinkPress?.(href) === true) return;
     if (!openMedia(href)) void tryOpenWebLink(href, "markdown-link");
   };
 
@@ -344,13 +348,18 @@ export function FileMarkdownPreview(props: {
           false,
         )
       }
-      {...(props.threadId !== null
+      {...(props.onCiteText
         ? {
-            citeLabel: annotateLabel,
-            onCiteText: (selectedText: string) =>
-              handleAnnotateSelection(selectedText, chunkText, chunkStartLine, definitions),
+            citeLabel: props.citeLabel ?? gt({ context: "verb, cite selected text" })`Cite`,
+            onCiteText: props.onCiteText,
           }
-        : {})}
+        : props.threadId !== null
+          ? {
+              citeLabel: annotateLabel,
+              onCiteText: (selectedText: string) =>
+                handleAnnotateSelection(selectedText, chunkText, chunkStartLine, definitions),
+            }
+          : {})}
       onLinkPress={onLinkPress}
       renderImage={renderImage}
       resolveImageSource={resolveImageSource}

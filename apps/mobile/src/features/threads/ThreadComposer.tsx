@@ -69,6 +69,7 @@ import {
 } from "../../components/ComposerAttachmentStrip";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
+import { skillChipParams } from "../skills/skillParams";
 import {
   COMPOSER_BOTTOM_GUTTER,
   COMPOSER_TRANSITION_DURATION_MS,
@@ -959,6 +960,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     hidden={props.hidden}
                     draftKey={composerDraftKey}
                     environmentId={props.environmentId}
+                    onOpenSkill={(skill) => {
+                      Keyboard.dismiss();
+                      navigation.dispatch(
+                        StackActions.push(
+                          "Skill",
+                          skillChipParams(
+                            String(props.environmentId),
+                            skill,
+                            props.isDraft ? undefined : String(props.selectedThread.id),
+                          ),
+                        ),
+                      );
+                    }}
                     onOpenMention={(path) => {
                       Keyboard.dismiss();
                       if (props.isDraft) {
