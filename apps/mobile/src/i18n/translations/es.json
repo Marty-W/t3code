@@ -14245,5 +14245,36 @@
   "829caa960a4ac805": ["Auto: ", ["count"], " · Descripciones: ", ["bytes"]],
   "56b74515b80d312a": "Buscar skills",
   "b093ffe5d41c1019": "Filtrar skills",
-  "fbe30d13266b8117": "Skills"
+  "fbe30d13266b8117": "Skills",
+  "b7576cb1ace0e128": "Añadir ajuste",
+  "206ed4a2c748be0b": "Añadir a la cola de revisión de esta skill",
+  "de9d8e4f7493a580": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " ajustes listos"],
+        "one": [["count"], " ajuste listo"]
+      }
+    ]
+  ],
+  "f537e6b5c84b6389": "Ajustar en T3",
+  "cdaab21b8bdf92d7": "Borrar todo",
+  "23e8a8f19cc3e089": "Leer",
+  "94359edaa16ff45a": "Ajustar",
+  "a047fec55a3c6bd2": "Revisar este pasaje",
+  "72af5d4018594e2d": "Activación y presupuesto",
+  "b35f3e01cce70c76": "Restablecer",
+  "deb50bfa3cad4556": "Descripción de la skill",
+  "142109708c6e35f0": [
+    "Automático: ",
+    ["bytes"],
+    " (",
+    ["delta"],
+    ") · Total previsto: ",
+    ["total"]
+  ],
+  "b8f757c34d791cfb": "Editar ajuste",
+  "a2e0582f579806c0": "Ajustar sección",
+  "5f35021e1c9329ed": "¿Qué debería cambiar aquí?"
 }

@@ -21,6 +21,7 @@ export function SkillCitationSheet(props: {
   readonly sourceThread: { readonly id: string; readonly title: string } | null;
   readonly canQuoteInNewThread: boolean;
   readonly onClose: () => void;
+  readonly onQueueAnnotation?: (note: string) => void;
   readonly onQuoteInThread: (threadId: string, markdown: string) => void;
   readonly onQuoteInNewThread: (markdown: string) => void;
 }) {
@@ -79,6 +80,17 @@ export function SkillCitationSheet(props: {
         </ListSection>
 
         <ListSection title={gt`Quote in`}>
+          {props.onQueueAnnotation ? (
+            <ListActionRow
+              icon="list.bullet.indent"
+              label={gt`Queue tweak`}
+              description={gt`Add to this skill's review queue`}
+              onPress={() => {
+                props.onQueueAnnotation?.(note);
+                props.onClose();
+              }}
+            />
+          ) : null}
           {sourceThread ? (
             <ListActionRow
               icon="arrow.uturn.backward"

@@ -14290,5 +14290,29 @@
   "829caa960a4ac805": ["Auto : ", ["count"], " · Descriptions : ", ["bytes"]],
   "56b74515b80d312a": "Rechercher des skills",
   "b093ffe5d41c1019": "Filtrer les skills",
-  "fbe30d13266b8117": "Skills"
+  "fbe30d13266b8117": "Skills",
+  "b7576cb1ace0e128": "Ajouter un ajustement",
+  "206ed4a2c748be0b": "Ajouter à la file de révision de ce skill",
+  "de9d8e4f7493a580": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " ajustements prêts"],
+        "one": [["count"], " ajustement prêt"]
+      }
+    ]
+  ],
+  "f537e6b5c84b6389": "Affiner dans T3",
+  "cdaab21b8bdf92d7": "Tout effacer",
+  "23e8a8f19cc3e089": "Lire",
+  "94359edaa16ff45a": "Ajuster",
+  "a047fec55a3c6bd2": "Revoir ce passage",
+  "72af5d4018594e2d": "Déclencheur et budget",
+  "b35f3e01cce70c76": "Réinitialiser",
+  "deb50bfa3cad4556": "Description du skill",
+  "142109708c6e35f0": ["Auto : ", ["bytes"], " (", ["delta"], ") · Total prévu : ", ["total"]],
+  "b8f757c34d791cfb": "Modifier l’ajustement",
+  "a2e0582f579806c0": "Ajuster la section",
+  "5f35021e1c9329ed": "Que faut-il changer ici ?"
 }

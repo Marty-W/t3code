@@ -14102,5 +14102,36 @@
   "829caa960a4ac805": ["Auto: ", ["count"], " · Beskrivningar: ", ["bytes"]],
   "56b74515b80d312a": "Sök färdigheter",
   "b093ffe5d41c1019": "Filtrera färdigheter",
-  "fbe30d13266b8117": "Färdigheter"
+  "fbe30d13266b8117": "Färdigheter",
+  "b7576cb1ace0e128": "Köa ändring",
+  "206ed4a2c748be0b": "Lägg till i färdighetens granskningskö",
+  "de9d8e4f7493a580": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " ändringar klara"],
+        "one": [["count"], " ändring klar"]
+      }
+    ]
+  ],
+  "f537e6b5c84b6389": "Förfina i T3",
+  "cdaab21b8bdf92d7": "Rensa alla",
+  "23e8a8f19cc3e089": "Läs",
+  "94359edaa16ff45a": "Justera",
+  "a047fec55a3c6bd2": "Granska det här stycket",
+  "72af5d4018594e2d": "Utlösare och budget",
+  "b35f3e01cce70c76": "Återställ",
+  "deb50bfa3cad4556": "Beskrivning av färdigheten",
+  "142109708c6e35f0": [
+    "Auto: ",
+    ["bytes"],
+    " (",
+    ["delta"],
+    ") · Beräknad totalsumma: ",
+    ["total"]
+  ],
+  "b8f757c34d791cfb": "Redigera ändring",
+  "a2e0582f579806c0": "Justera avsnitt",
+  "5f35021e1c9329ed": "Vad ska ändras här?"
 }

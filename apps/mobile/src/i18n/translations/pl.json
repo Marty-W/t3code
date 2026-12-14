@@ -15348,5 +15348,31 @@
   "829caa960a4ac805": ["Auto: ", ["count"], " · Opisy: ", ["bytes"]],
   "56b74515b80d312a": "Szukaj umiejętności",
   "b093ffe5d41c1019": "Filtruj umiejętności",
-  "fbe30d13266b8117": "Umiejętności"
+  "fbe30d13266b8117": "Umiejętności",
+  "b7576cb1ace0e128": "Dodaj zmianę do kolejki",
+  "206ed4a2c748be0b": "Dodaj do kolejki przeglądu tej umiejętności",
+  "de9d8e4f7493a580": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " zmiany gotowe"],
+        "one": [["count"], " zmiana gotowa"],
+        "few": [["count"], " zmiany gotowe"],
+        "many": [["count"], " zmian gotowych"]
+      }
+    ]
+  ],
+  "f537e6b5c84b6389": "Dopracuj w T3",
+  "cdaab21b8bdf92d7": "Wyczyść wszystko",
+  "23e8a8f19cc3e089": "Czytaj",
+  "94359edaa16ff45a": "Dostosuj",
+  "a047fec55a3c6bd2": "Sprawdź ten fragment",
+  "72af5d4018594e2d": "Wyzwalacz i budżet",
+  "b35f3e01cce70c76": "Resetuj",
+  "deb50bfa3cad4556": "Opis umiejętności",
+  "142109708c6e35f0": ["Auto: ", ["bytes"], " (", ["delta"], ") · Przewidywana suma: ", ["total"]],
+  "b8f757c34d791cfb": "Edytuj zmianę",
+  "a2e0582f579806c0": "Dostosuj sekcję",
+  "5f35021e1c9329ed": "Co należy tu zmienić?"
 }

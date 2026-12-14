@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   StackActions,
   useFocusEffect,
@@ -17,8 +18,10 @@ import { Chip } from "../../components/ui/Chip";
 import * as Dialog from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useBarOverlap } from "../../components/ui/useBarInset";
 import { scopedThreadKey } from "../../lib/scopedEntities";
+import { uuidv4 } from "../../lib/uuid";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadShells } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
@@ -36,6 +39,8 @@ import { useAndroidWorkspaceBack } from "../layout/workspace/useAndroidWorkspace
 import { useOpenLinkedThread } from "../threads/useOpenLinkedThread";
 import { SkillCitationSheet } from "./SkillCitationSheet";
 import { SkillBadges } from "./SkillListRow";
+import { SkillReviewFooter } from "./SkillReviewFooter";
+import { SkillTweakPane } from "./SkillTweakPane";
 import {
   buildSkillTestDraft,
   normalizeSkillCitedText,
@@ -48,6 +53,12 @@ import {
   resolveSkillMarkdownLink,
 } from "./skillLinks";
 import { skillChipParams, skillParamsKey, type SkillParams } from "./skillParams";
+import { buildSkillIterationPrompt, collectEffectiveSkillQueue } from "./skillTweak";
+import {
+  clearSkillReviewQueue,
+  skillReviewQueueAtom,
+  upsertSkillReviewNote,
+} from "./skillTweakStore";
 import type { SkillCatalogItem } from "./skillTypes";
 import { useSkillDocument } from "./useSkillDocument";
 import { useSkillsCatalog } from "./useSkillsCatalog";
@@ -96,7 +107,10 @@ function SkillReader({
     initialFilePath: initialFile,
   });
   const [citation, setCitation] = useState<SkillCitationDraft | null>(null);
-  const editProject = skill && citation ? pickSkillEditProject(skill, catalog.projects) : null;
+  const [mode, setMode] = useState<"read" | "tweak">("read");
+  const queueKey = skillParamsKey({ environmentId, skillId: skill?.id ?? skillId });
+  const queue = useAtomValue(skillReviewQueueAtom(queueKey));
+  const editProject = skill ? pickSkillEditProject(skill, catalog.projects) : null;
   const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const [pending, setPending] = useState<AbortController | null>(null);
   useFocusEffect(useCallback(() => () => pending?.abort(), [pending]));
@@ -192,6 +206,36 @@ function SkillReader({
   }
 
   const workspace = skill?.workspace;
+  const original =
+    state.status === "ready" && state.activeFilePath === workspace?.skillMdPath
+      ? state.frontmatter
+      : skill;
+  const originalDescription = original?.description ?? "";
+  const originalInvoke = original?.invoke ?? "auto";
+  const effectiveQueue = workspace
+    ? collectEffectiveSkillQueue({
+        queue,
+        skillMdPath: workspace.skillMdPath,
+        originalDescription,
+        originalInvoke,
+      })
+    : [];
+
+  function iterate() {
+    if (!target || !skill || !workspace) return;
+    if (!editProject) {
+      Dialog.alert(gt`No projects available`, gt`No project is available on this machine.`);
+      return;
+    }
+    const prompt = buildSkillIterationPrompt({
+      skill,
+      skillMdPath: workspace.skillMdPath,
+      notes: effectiveQueue,
+    });
+    openDraft(editProject.id, prompt);
+    clearSkillReviewQueue(queueKey);
+  }
+
   const supportingFiles =
     state.status === "ready" || state.status === "error"
       ? state.supportingFiles
@@ -262,6 +306,18 @@ function SkillReader({
                   ))}
                 </ScrollView>
               ) : null}
+              {workspace && state.status === "ready" ? (
+                <SegmentedControl<"read" | "tweak">
+                  className="mx-4"
+                  role="tab"
+                  selected={mode}
+                  onSelect={setMode}
+                  options={[
+                    { value: "read", label: gt({ context: "verb, read a skill" })`Read` },
+                    { value: "tweak", label: gt({ context: "verb, adjust a skill" })`Tweak` },
+                  ]}
+                />
+              ) : null}
             </View>
           ) : null}
           {target && workspace && state.status === "ready" ? (
@@ -269,17 +325,29 @@ function SkillReader({
               {state.truncated ? (
                 <Text className="px-4 py-1 text-foreground-muted">{gt`Preview truncated`}</Text>
               ) : null}
-              <FileMarkdownPreview
-                cwd={workspace.cwd}
-                environmentId={target}
-                relativePath={state.activeFilePath}
-                markdown={state.contents}
-                threadId={null}
-                citeLabel={gt({ context: "verb, cite selected text" })`Cite`}
-                onCiteText={openCitation}
-                onLinkPress={openLink}
-                onRefresh={refresh}
-              />
+              {mode === "tweak" ? (
+                <SkillTweakPane
+                  queueKey={queueKey}
+                  queue={queue}
+                  originalDescription={originalDescription}
+                  originalInvoke={originalInvoke}
+                  currentTotalAutoBytes={catalog.summary.totalAutoDescBytes}
+                  activeFilePath={state.activeFilePath}
+                  activeBody={state.body}
+                />
+              ) : (
+                <FileMarkdownPreview
+                  cwd={workspace.cwd}
+                  environmentId={target}
+                  relativePath={state.activeFilePath}
+                  markdown={state.contents}
+                  threadId={null}
+                  citeLabel={gt({ context: "verb, cite selected text" })`Cite`}
+                  onCiteText={openCitation}
+                  onLinkPress={openLink}
+                  onRefresh={refresh}
+                />
+              )}
             </>
           ) : (
             <NativeScrollView className="flex-1" contentContainerStyle={{ padding: 20, gap: 14 }}>
@@ -317,6 +385,15 @@ function SkillReader({
               )}
             </NativeScrollView>
           )}
+          {effectiveQueue.length > 0 ? (
+            <SkillReviewFooter
+              queueKey={queueKey}
+              notes={effectiveQueue}
+              triggerDraft={queue.triggerDraft}
+              onIterate={iterate}
+              disabled={!target || state.status === "loading"}
+            />
+          ) : null}
         </View>
       </ScreenContent>
       {citation && skill && target ? (
@@ -325,6 +402,15 @@ function SkillReader({
           sourceThreadId={sourceThreadId}
           skill={skill}
           citation={citation}
+          onQueueAnnotation={(note) =>
+            upsertSkillReviewNote(queueKey, {
+              id: `annotation:${uuidv4()}`,
+              source: "annotation",
+              file: citation.filePath,
+              quote: citation.text,
+              note: note.trim() || gt`Review this passage`,
+            })
+          }
           onClose={() => setCitation(null)}
           onNewThread={editProject ? (markdown) => openDraft(editProject.id, markdown) : null}
         />
@@ -338,6 +424,7 @@ function ReaderCitation(props: {
   readonly sourceThreadId?: string;
   readonly skill: SkillCatalogItem;
   readonly citation: SkillCitationDraft;
+  readonly onQueueAnnotation: (note: string) => void;
   readonly onClose: () => void;
   readonly onNewThread: ((markdown: string) => void) | null;
 }) {
@@ -358,6 +445,7 @@ function ReaderCitation(props: {
     <SkillCitationSheet
       skill={props.skill}
       citation={props.citation}
+      onQueueAnnotation={props.onQueueAnnotation}
       sourceThread={sourceThread}
       canQuoteInNewThread={props.onNewThread !== null}
       onClose={props.onClose}

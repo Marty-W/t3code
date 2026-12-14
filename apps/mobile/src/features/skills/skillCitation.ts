@@ -8,6 +8,9 @@ import type { SkillCatalogItem, SkillCatalogProject } from "./skillTypes";
 
 export { buildSkillCopyQuote, normalizeSkillCitedText };
 
+export const SKILL_FORK_HINT =
+  "t3-pstack skills are upstream-managed. Fork into skills/core in the owning repo and update the shadowed-name list unless editing the vendored plugin is intentional.";
+
 export interface SkillCitationDraft {
   readonly text: string;
   readonly fileLabel: string;
@@ -24,8 +27,7 @@ export function buildSkillThreadQuote(input: {
   const header = `In \`${input.skill.name}\` (\`${input.filePath}\`):`;
   const quote = `${header}\n${buildSkillCopyQuote(input)}`;
   if (!input.includeForkHint || input.skill.origin !== "t3-pstack") return quote;
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- This draft is an agent prompt, not interface copy.
-  return `${quote.trimEnd()}\n\nt3-pstack skills are upstream-managed. Fork into skills/core in the owning repo and update the shadowed-name list unless editing the vendored plugin is intentional.\n\n`;
+  return `${quote.trimEnd()}\n\n${SKILL_FORK_HINT}\n\n`;
 }
 
 export function buildSkillTestPrompt(skillName: string): string {

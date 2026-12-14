@@ -14282,5 +14282,36 @@
   "829caa960a4ac805": ["Auto: ", ["count"], " · Beschreibungen: ", ["bytes"]],
   "56b74515b80d312a": "Skills durchsuchen",
   "b093ffe5d41c1019": "Skills filtern",
-  "fbe30d13266b8117": "Skills"
+  "fbe30d13266b8117": "Skills",
+  "b7576cb1ace0e128": "Änderung vormerken",
+  "206ed4a2c748be0b": "Zur Prüfliste dieses Skills hinzufügen",
+  "de9d8e4f7493a580": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " Änderungen bereit"],
+        "one": [["count"], " Änderung bereit"]
+      }
+    ]
+  ],
+  "f537e6b5c84b6389": "In T3 überarbeiten",
+  "cdaab21b8bdf92d7": "Alle löschen",
+  "23e8a8f19cc3e089": "Lesen",
+  "94359edaa16ff45a": "Anpassen",
+  "a047fec55a3c6bd2": "Diese Passage prüfen",
+  "72af5d4018594e2d": "Auslöser und Budget",
+  "b35f3e01cce70c76": "Zurücksetzen",
+  "deb50bfa3cad4556": "Skill-Beschreibung",
+  "142109708c6e35f0": [
+    "Auto: ",
+    ["bytes"],
+    " (",
+    ["delta"],
+    ") · Voraussichtlich insgesamt: ",
+    ["total"]
+  ],
+  "b8f757c34d791cfb": "Änderung bearbeiten",
+  "a2e0582f579806c0": "Abschnitt anpassen",
+  "5f35021e1c9329ed": "Was soll sich hier ändern?"
 }
