@@ -18,6 +18,7 @@ export function WorkspaceEmptyDetail(props: {
   const pullRequests = props.tab === "pullRequests";
   const issues = props.tab === "issues";
   const skills = props.tab === "skills";
+  const projects = props.tab === "projects";
   const settings = props.tab === "settings";
   if (props.tab !== undefined && props.tab !== "settings" && !workspaceUsesColumns(props.tab))
     return <View className="flex-1 bg-screen" />;
@@ -64,7 +65,9 @@ export function WorkspaceEmptyDetail(props: {
                     ? gt`Select an issue`
                     : skills
                       ? gt`Select a skill`
-                      : gt`Select a thread`}
+                      : projects
+                        ? gt`Select a project`
+                        : gt`Select a thread`}
             </Text>
             <Text className="text-center text-base text-foreground-muted">
               {settings
@@ -75,11 +78,18 @@ export function WorkspaceEmptyDetail(props: {
                     ? gt`Choose an issue from the sidebar to read it.`
                     : skills
                       ? gt`Choose a skill from the sidebar to inspect, cite, or test it.`
-                      : Platform.OS === "android"
-                        ? gt`Choose a thread from the sidebar or start a new thread.`
-                        : gt`Choose a thread from the sidebar or start a new task.`}
+                      : projects
+                        ? gt`Choose a project to manage repositories, open threads, and briefings.`
+                        : Platform.OS === "android"
+                          ? gt`Choose a thread from the sidebar or start a new thread.`
+                          : gt`Choose a thread from the sidebar or start a new task.`}
             </Text>
-            {props.onStartNewTask && !pullRequests && !issues && !skills && !settings ? (
+            {props.onStartNewTask &&
+            !pullRequests &&
+            !issues &&
+            !skills &&
+            !projects &&
+            !settings ? (
               Platform.OS === "android" ? (
                 <NewThreadButton extended className="mt-2" onPress={props.onStartNewTask} />
               ) : (

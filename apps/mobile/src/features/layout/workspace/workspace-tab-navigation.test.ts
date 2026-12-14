@@ -19,6 +19,7 @@ const pullRequest = {
 const settings = { key: "settings", name: "Settings" };
 const available = {
   skill: () => true,
+  project: () => true,
   thread: () => true,
   pullRequest: () => true,
   issue: () => true,
@@ -77,6 +78,29 @@ describe("opening a workspace tab", () => {
         workspaceTabPage(state, tab, selections, columns)?.key,
       );
     }
+  });
+
+  it("restores the selected project beside the directory but opens just the list on a phone", () => {
+    const project = {
+      name: "Project",
+      key: "project",
+      params: { environmentId: "env", projectId: "api" },
+    };
+    const saved = workspaceSelectionsIn([home, project], {});
+    expect(saved.projects).toEqual({ ...project.params, key: "project" });
+    expect(workspaceSelectionsIn([home, project], saved)).toBe(saved);
+    const phone = workspaceTabNavigationState({ routes: [home, project] }, "projects", saved, {
+      ...columns,
+      columns: false,
+    });
+    expect(names(phone)).toEqual(["Home"]);
+    expect(workspaceTabPage(phone, "projects", saved, columns)).toEqual(project);
+    expect(
+      workspaceTabPage(phone, "projects", saved, {
+        ...columns,
+        check: { ...available, project: () => false },
+      }),
+    ).toBeUndefined();
   });
 
   it("reopens just the skill identity beside the list unless its environment was removed", () => {

@@ -1,0 +1,22 @@
+import { Atom } from "effect/reactivity";
+import { environmentProjects } from "../../state/projects";
+import { environmentThreadShells } from "../../state/threads";
+import { buildProjectDirectory, type ProjectDirectoryFilter } from "./projectDirectoryState";
+
+export type ProjectsHubSegment = "projects" | "specs" | "sort";
+
+export const projectsHubSegmentAtom = Atom.make<ProjectsHubSegment>("projects").pipe(
+  Atom.keepAlive,
+);
+export const projectDirectoryFilterAtom = Atom.make<ProjectDirectoryFilter>("active").pipe(
+  Atom.keepAlive,
+);
+export const projectsArchivedExpandedAtom = Atom.make(false).pipe(Atom.keepAlive);
+export const sortBadgeCountAtom = Atom.make(0).pipe(Atom.keepAlive);
+
+export const projectDirectoryAtom = Atom.make((get) =>
+  buildProjectDirectory(
+    get(environmentProjects.projectsAtom),
+    get(environmentThreadShells.threadShellsAtom),
+  ),
+);

@@ -25,6 +25,7 @@ import {
   useNavigationTabOrder,
   useEnabledNavigationTabs,
 } from "../layout/workspace/navigation-tabs";
+import { useAndroidFloatingTabs } from "./appearance/AppearancePreferencesProvider";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { resolveWorkspaceTabOrder } from "../layout/workspace/workspace-tabs-state";
@@ -34,8 +35,10 @@ export function SettingsNavigationRouteScreen() {
   const m = useMessages();
   const insets = useSafeAreaInsets();
   const order = useNavigationTabOrder();
+  const floatingTabsEnabled = useAndroidFloatingTabs();
   const { layout } = useAdaptiveWorkspaceLayout();
-  const capacity = Platform.OS === "android" && layout.usesSplitView ? 5 : 4;
+  const capacity =
+    Platform.OS === "android" && layout.usesSplitView && !floatingTabsEnabled ? 5 : 4;
   const enabled = useEnabledNavigationTabs();
   const preferences = useAtomValue(mobilePreferencesAtom);
   const hidden = resolveHiddenNavigationTabs(

@@ -63,6 +63,7 @@ function withoutRouteKeys(saved: WorkspaceSelections | undefined): WorkspaceSele
     pullRequests,
     issues,
     skills,
+    projects,
     settingsKey: _,
     threadsDraft: _draft,
     ...rest
@@ -72,6 +73,7 @@ function withoutRouteKeys(saved: WorkspaceSelections | undefined): WorkspaceSele
     ...(threads ? { threads: omitKey(threads) } : {}),
     ...(pullRequests ? { pullRequests: omitKey(pullRequests) } : {}),
     ...(skills ? { skills: omitKey(skills) } : {}),
+    ...(projects ? { projects: omitKey(projects) } : {}),
     ...(issues ? { issues: omitKey(issues) } : {}),
   };
 }
@@ -164,6 +166,7 @@ export const workspaceSelectionCheck: WorkspaceSelectionCheck = {
   },
   pullRequest: (selection) => !environmentRemoved(selection.environmentId),
   skill: (selection) => !environmentRemoved(selection.environmentId),
+  project: (selection) => !environmentRemoved(selection.environmentId),
   issue: (selection) => !environmentRemoved(selection.environmentId),
 };
 

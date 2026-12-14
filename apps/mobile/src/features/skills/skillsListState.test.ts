@@ -68,7 +68,14 @@ function filtered(filter: Partial<SkillListFilter>) {
 }
 
 it("gives Skills its own customizable list and detail tab", () => {
-  expect(NAVIGATION_TAB_ORDER).toEqual(["threads", "pullRequests", "issues", "skills", "usage"]);
+  expect(NAVIGATION_TAB_ORDER).toEqual([
+    "threads",
+    "pullRequests",
+    "issues",
+    "skills",
+    "projects",
+    "usage",
+  ]);
   expect(navigationCustomizationAvailable()).toBe(true);
   expect(workspaceUsesColumns("skills")).toBe(true);
   expect(workspaceTabOf("Skill")).toBe("skills");
@@ -84,10 +91,10 @@ it("gives Skills its own customizable list and detail tab", () => {
       aboveShared,
       effectiveHiddenNavigationTabs([], "threads", "pullRequests"),
     ),
-  ).toEqual(["threads", "skills", "pullRequests", "usage"]);
+  ).toEqual(["threads", "skills", "pullRequests", "projects"]);
   expect(
     visibleNavigationTabs(aboveShared, effectiveHiddenNavigationTabs([], "issues", "issues")),
-  ).toEqual(["threads", "skills", "issues", "usage"]);
+  ).toEqual(["threads", "skills", "issues", "projects"]);
 });
 
 it("restores the Skills list position after cancelling its own search", () => {

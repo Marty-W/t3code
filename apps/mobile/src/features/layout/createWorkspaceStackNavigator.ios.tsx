@@ -41,6 +41,7 @@ import { NAVIGATION_TAB_ORDER } from "./workspace/navigation-tab-order";
 import { workspaceTabOf, workspaceUsesColumns } from "./workspace/workspace-tabs-state";
 import { useWorkspaceCompose } from "./workspace/useWorkspaceCompose";
 import { selectedSkillKeyOf } from "../skills/skillParams";
+import { selectedProjectKeyOf } from "../projects/projectParams";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { isSettingsRoute, settingsOpenIn } from "../settings/settings-navigation";
 import { workspaceRoutesOf } from "./workspace-overlay-routes";
@@ -105,6 +106,7 @@ function ColumnScreen(props: {
   readonly selectedThreadKey?: string | null;
   readonly selectedPullRequestKey?: string | null;
   readonly selectedSkillKey?: string | null;
+  readonly selectedProjectKey?: string | null;
   readonly selectedIssueKey?: string | null;
   readonly onDismiss: (routeKey: string, native: boolean) => void;
   readonly onAppearance: (
@@ -131,6 +133,7 @@ function ColumnScreen(props: {
         selectedThreadKey: props.selectedThreadKey ?? null,
         selectedPullRequestKey: props.selectedPullRequestKey ?? null,
         selectedSkillKey: props.selectedSkillKey ?? null,
+        selectedProjectKey: props.selectedProjectKey ?? null,
         selectedIssueKey: props.selectedIssueKey ?? null,
       }
     : null;
@@ -300,6 +303,9 @@ function WorkspaceColumns(
   const selectedSkillKey = selectedSkillKeyOf(
     props.detail.findLast((route) => route.name === "Skill")?.params,
   );
+  const selectedProjectKey = selectedProjectKeyOf(
+    props.detail.findLast((route) => route.name === "Project")?.params,
+  );
   const selectedIssueKey = selectedIssueKeyOf(props.detail.findLast(isIssueRoute)?.params);
   const selectedThreadKey =
     threadParams &&
@@ -397,6 +403,7 @@ function WorkspaceColumns(
             selectedThreadKey={selectedThreadKey}
             selectedPullRequestKey={selectedPullRequestKey}
             selectedSkillKey={selectedSkillKey}
+            selectedProjectKey={selectedProjectKey}
             selectedIssueKey={selectedIssueKey}
             onDismiss={handleNativeDismiss}
             onAppearance={followAppearance}

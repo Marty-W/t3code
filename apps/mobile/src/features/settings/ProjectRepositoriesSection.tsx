@@ -14,19 +14,23 @@ import {
   type ProjectTrackedFolder,
   type WorkspaceFolderState,
 } from "@t3tools/contracts";
+import { fileBasename } from "@t3tools/shared/path";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useState } from "react";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 
-import { AppText as Text } from "../../components/ui/AppText";
+import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { useProjects } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { normalizeProjectPath } from "../projects/projectDirectoryState";
 import { SettingsSection } from "./components/SettingsSection";
 
 const FOLDER_STATE_LABELS: Record<WorkspaceFolderState, string | Msg> = {
@@ -69,9 +73,24 @@ export function ProjectRepositoriesSection(props: {
   const suggested = suggestedTrackedFolders(folders, scanQuery.data?.folders ?? []);
   const updateProject = useAtomCommand(projectEnvironment.update, { reportFailure: false });
   const [isSaving, setIsSaving] = useState(false);
+  const [addingFolder, setAddingFolder] = useState(false);
+  const [customPath, setCustomPath] = useState("");
+  const allProjects = useProjects();
   // A save builds on the listed folders, so it waits for the list that follows the last one.
   const isBusy = isSaving || listQuery.isPending;
   const added = folders.filter((folder) => folder.discovered !== true);
+  const trackedPaths = new Set([
+    normalizeProjectPath(member.workspaceRoot),
+    ...folders.map((folder) => normalizeProjectPath(folder.path)),
+    ...suggested.map((folder) => normalizeProjectPath(folder.path)),
+  ]);
+  const candidateProjects = allProjects.filter(
+    (candidate) =>
+      !candidate.isScratch &&
+      candidate.environmentId === member.environmentId &&
+      candidate.id !== member.id &&
+      !trackedPaths.has(normalizeProjectPath(candidate.workspaceRoot)),
+  );
 
   // One folder in or out: the server applies it to its own list, which another client may have
   // changed while a confirmation was open here.
@@ -120,22 +139,29 @@ export function ProjectRepositoriesSection(props: {
       );
       return;
     }
+    setCustomPath("");
+    setAddingFolder(false);
     void save({ track: folder });
   };
 
-  if (folders.length === 0 && suggested.length === 0) {
-    return (
-      <SettingsSection
-        title={props.title}
-        footer={gt`Repositories inside this project's folder are part of it as soon as they are there.`}
-      >
-        {null}
-      </SettingsSection>
-    );
-  }
+  const addCustomPath = () => {
+    const trimmed = customPath.trim();
+    if (!trimmed) return;
+    const name = fileBasename(trimmed) || trimmed;
+    add({ path: trimmed, name });
+  };
+
+  const canAddMore = canEdit && added.length < PROJECT_TRACKED_FOLDERS_MAX;
 
   return (
-    <SettingsSection title={props.title}>
+    <SettingsSection
+      title={props.title}
+      footer={
+        folders.length === 0 && suggested.length === 0
+          ? gt`Repositories inside this project's folder are part of it as soon as they are there.`
+          : undefined
+      }
+    >
       {folders.map((folder) => (
         <ListRowLayout
           key={folder.path}
@@ -182,6 +208,63 @@ export function ProjectRepositoriesSection(props: {
           onPress={() => add(folder)}
         />
       ))}
+      {canAddMore ? (
+        addingFolder ? (
+          <View className="gap-3 p-4">
+            <AppTextInput
+              value={customPath}
+              onChangeText={setCustomPath}
+              placeholder={gt`Absolute folder path`}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={addCustomPath}
+              className="rounded-xl border border-border bg-screen px-3 py-2.5 text-sm text-foreground"
+            />
+            <View className="flex-row gap-2">
+              <Button
+                tone="primary"
+                label={gt`Add folder`}
+                disabled={isBusy || customPath.trim().length === 0}
+                onPress={addCustomPath}
+              />
+              <Button
+                label={gt`Cancel`}
+                disabled={isBusy}
+                onPress={() => {
+                  setAddingFolder(false);
+                  setCustomPath("");
+                }}
+              />
+            </View>
+            {candidateProjects.length > 0 ? (
+              <View className="gap-1 pt-1">
+                <Text className="text-xs font-t3-medium text-foreground-muted">
+                  {gt`Or pick an existing project`}
+                </Text>
+                {candidateProjects.slice(0, 8).map((candidate) => (
+                  <ListActionRow
+                    key={candidate.id}
+                    icon="plus"
+                    label={candidate.title}
+                    description={candidate.workspaceRoot}
+                    disabled={isBusy}
+                    onPress={() => add({ name: candidate.title, path: candidate.workspaceRoot })}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : (
+          <ListActionRow
+            icon="plus"
+            label={gt`Add sibling folder`}
+            description={gt`Track another repository or folder in this project`}
+            disabled={isBusy}
+            onPress={() => setAddingFolder(true)}
+          />
+        )
+      ) : null}
     </SettingsSection>
   );
 }

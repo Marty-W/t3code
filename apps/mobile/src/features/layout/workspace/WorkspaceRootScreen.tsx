@@ -32,6 +32,7 @@ import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
 import { SkillsScreen } from "../../skills/SkillsScreen";
+import { ProjectsScreen } from "../../projects/ProjectsScreen";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import {
   WorkspaceTabsContext,
@@ -203,6 +204,11 @@ function WorkspaceRootContent() {
             <SkillsScreen
               sidebar={primaryColumn !== null}
               selectedSkillKey={primaryColumn?.selectedSkillKey}
+            />
+          ) : state.selectedTab === "projects" ? (
+            <ProjectsScreen
+              sidebar={primaryColumn !== null}
+              selectedProjectKey={primaryColumn?.selectedProjectKey}
             />
           ) : (
             <WorkspaceExtraTab

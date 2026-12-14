@@ -50,8 +50,9 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
   const floatingWidth = props.paneWidth ?? layoutWidth;
   const barWidth =
     floatingWidth === null ? undefined : floatingTabsBarWidth(floatingWidth, insets.left);
+  const visibleDockTabs = Math.min(enabledTabs.length, 4) + 1;
   const size = floatingTabsEnabled
-    ? floatingTabsMetrics(enabledTabs.length + 1, scale, fabSize, barWidth).height
+    ? floatingTabsMetrics(visibleDockTabs, scale, fabSize, barWidth).height
     : fabSize;
   const workspace = useWorkspaceTabControls();
   const keyboardVisible = useSoftKeyboardShowing();

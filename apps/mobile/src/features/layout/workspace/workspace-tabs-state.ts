@@ -49,6 +49,7 @@ function emptyTab(): WorkspaceTabState {
 /** The list a workspace page belongs to. */
 export function workspaceTabOf(routeName: string | undefined): WorkspaceTab {
   if (routeName === "Skill") return "skills";
+  if (routeName === "Project") return "projects";
   if (routeName === "Issue") return "issues";
   return routeName === "PullRequest" ? "pullRequests" : "threads";
 }
@@ -64,6 +65,7 @@ export function initialWorkspaceTabsState(
       pullRequests: emptyTab(),
       issues: emptyTab(),
       skills: emptyTab(),
+      projects: emptyTab(),
       workflows: emptyTab(),
       usage: emptyTab(),
       settings: emptyTab(),

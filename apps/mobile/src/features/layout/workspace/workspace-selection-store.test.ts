@@ -36,7 +36,10 @@ vi.mock("expo/internal/bundle-origin", () => ({ getBundleOrigin: () => null }));
 vi.mock("expo-linking", () => import(expoLinking.createURL));
 vi.mock("../../../persistence/imperative", () => ({
   loadPreferences: async () => ({
-    workspaceSelections: { threads: { environmentId: ENVIRONMENT_ID, threadId: MCP_THREAD_ID } },
+    workspaceSelections: {
+      projects: { environmentId: ENVIRONMENT_ID, projectId: "api", key: "old-route" },
+      threads: { environmentId: ENVIRONMENT_ID, threadId: MCP_THREAD_ID },
+    },
   }),
   savePreferencesPatch: async () => undefined,
 }));
@@ -66,7 +69,11 @@ vi.mock("../../../state/threads", () => ({
   startOpeningEnvironmentThread: vi.fn(),
 }));
 
-import { launchWorkspaceURL } from "./workspace-selection-store";
+import {
+  currentWorkspaceSelections,
+  hydrateWorkspaceSelections,
+  launchWorkspaceURL,
+} from "./workspace-selection-store";
 
 it("reopens a remembered chat whose id has reserved characters at that same chat", async () => {
   const url = await launchWorkspaceURL();
@@ -79,5 +86,13 @@ it("reopens a remembered chat whose id has reserved characters at that same chat
   expect(state?.routes.at(-1)).toMatchObject({
     name: "Thread",
     params: { environmentId: ENVIRONMENT_ID, threadId: MCP_THREAD_ID },
+  });
+});
+
+it("restores the project identity without reusing a previous launch's route key", async () => {
+  await hydrateWorkspaceSelections();
+  expect(currentWorkspaceSelections().projects).toEqual({
+    environmentId: ENVIRONMENT_ID,
+    projectId: "api",
   });
 });

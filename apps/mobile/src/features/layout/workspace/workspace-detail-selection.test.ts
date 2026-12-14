@@ -29,6 +29,7 @@ const options = {
     "PullRequest",
     "PullRequestReviewers",
     "Skill",
+    "Project",
     "Settings",
     "SettingsAppearance",
     "GitOverview",
@@ -80,6 +81,19 @@ describe("selectWorkspaceDetail", () => {
     expect(page(second)).toEqual({ names: ["Home", "Skill"], index: 1 });
     expect(second.routes[1]?.key).toBe(first.routes[1]?.key);
     expect(second.routes[1]?.params).toEqual({ environmentId: "b", skillId: "recall" });
+  });
+
+  it("selects scoped projects in place and returns to the list on Back", () => {
+    const project = { name: "Project", params: { environmentId: "a", projectId: "api" } } as const;
+    expect(workspaceDetailLinkAction({ routes: [project] })).toEqual(
+      selectWorkspaceDetail(project),
+    );
+    const first = select(home(), project);
+    const params = { environmentId: "b", projectId: "api" };
+    const next = select(first, { ...project, params });
+    expect(page(next)).toEqual({ names: ["Home", "Project"], index: 1 });
+    expect(next.routes[1]).toMatchObject({ key: first.routes[1]?.key, params });
+    expect(page(apply(next, StackActions.pop()))).toEqual({ names: ["Home"], index: 0 });
   });
 
   it("swaps the open thread in place instead of pushing another", () => {

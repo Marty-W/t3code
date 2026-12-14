@@ -15,7 +15,11 @@ import { ScreenContent } from "../../../components/ui/ScreenContent";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
-import { AndroidSkillsList, ListSearchToolbar } from "./ListSearchToolbar.android";
+import {
+  AndroidProjectsList,
+  AndroidSkillsList,
+  ListSearchToolbar,
+} from "./ListSearchToolbar.android";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
 import { WorkspaceSettledContentWidthContext } from "../workspace-content-width";
@@ -91,15 +95,19 @@ function WorkspaceRoot() {
           title={
             tab === "skills"
               ? gt`Skills`
-              : tab === "issues"
-                ? gt({ context: "screen title, list of issues" })`Issues`
-                : gt`Pull requests`
+              : tab === "projects"
+                ? gt`Projects`
+                : tab === "issues"
+                  ? gt({ context: "screen title, list of issues" })`Issues`
+                  : gt`Pull requests`
           }
         />
         <WorkspaceEmptyDetail tab={tab} />
       </>
     ) : tab === "skills" ? (
       <AndroidSkillsList />
+    ) : tab === "projects" ? (
+      <AndroidProjectsList />
     ) : tab === "issues" ? (
       <IssuesScreen
         renderFrame={(filters, list) => (

@@ -5,6 +5,7 @@ export const NAVIGATION_TAB_ORDER = [
   "pullRequests",
   "issues",
   "skills",
+  "projects",
   "usage",
 ] as const;
 /** Built, but left out of the tab bar while workflows are a soft launch on web. */
@@ -52,6 +53,7 @@ export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>
   pullRequests: msg({ context: "navigation tab, pull requests" })`Pulls`,
   issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
   skills: msg({ context: "navigation tab, list of agent skills" })`Skills`,
+  projects: msg({ context: "navigation tab, list of projects" })`Projects`,
   workflows: msg({ context: "navigation tab, durable workflow runs" })`Workflows`,
   usage: msg({ context: "navigation tab, provider usage limits" })`Usage`,
 };

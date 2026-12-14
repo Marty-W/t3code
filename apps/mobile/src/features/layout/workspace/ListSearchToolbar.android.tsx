@@ -6,6 +6,8 @@ import { AppText as Text } from "../../../components/ui/AppText";
 import { ScreenContent } from "../../../components/ui/ScreenContent";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { SkillsScreen } from "../../skills/SkillsScreen";
+import { useAddProjectAction } from "../../projects/useProjectActions";
+import { ProjectsScreen } from "../../projects/ProjectsScreen";
 import { AppBar, type AppBarAction } from "../../../components/ui/AppBar";
 import { appBarMenuItemsFromActions } from "../../../components/ui/menuActionItems";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
@@ -18,7 +20,7 @@ import { openSettings } from "../../settings/settings-navigation";
 import { useOpenPullRequestReference } from "../../pull-requests/useOpenPullRequestReference";
 
 export function ListSearchToolbar(props: {
-  readonly tab: SharedSlotTab | "skills";
+  readonly tab: SharedSlotTab | "skills" | "projects";
   readonly actions?: ReadonlyArray<AppBarAction>;
   readonly filters?: PullRequestFilterMenu | null;
   readonly onRequestVisibility?: () => void;
@@ -73,14 +75,14 @@ export function ListSearchToolbar(props: {
           grow
           onPress={() => openSettings(navigation, "SettingsEnvironments")}
           brand={
-            section === "skills" ? (
+            section === "skills" || section === "projects" ? (
               <Text
                 allowFontScaling={false}
                 numberOfLines={1}
                 className="font-t3-bold text-foreground"
                 style={{ fontSize: 20 * scale, letterSpacing: -0.4 * scale }}
               >
-                {gt`Skills`}
+                {section === "projects" ? gt`Projects` : gt`Skills`}
               </Text>
             ) : (
               <SharedSlotTitle tab={section} />
@@ -98,9 +100,11 @@ export function ListSearchToolbar(props: {
         placeholder:
           section === "skills"
             ? gt`Search skills`
-            : section === "issues"
-              ? gt`Search issues`
-              : gt`Search pull requests`,
+            : section === "projects"
+              ? gt`Search projects`
+              : section === "issues"
+                ? gt`Search issues`
+                : gt`Search pull requests`,
         active: searching,
         onOpen: openSearch,
         onClose: closeSearch,
@@ -148,5 +152,25 @@ export function AndroidSkillsList(props: {
         </View>
       )}
     />
+  );
+}
+
+export function AndroidProjectsList(props: {
+  readonly sidebar?: boolean;
+  readonly selectedProjectKey?: string | null;
+  readonly onRequestVisibility?: () => void;
+}) {
+  const addProject = useAddProjectAction();
+  return (
+    <View className="flex-1 bg-header">
+      <ListSearchToolbar
+        tab="projects"
+        actions={[addProject]}
+        onRequestVisibility={props.onRequestVisibility}
+      />
+      <ScreenContent insetHorizontal={props.sidebar}>
+        <ProjectsScreen sidebar={props.sidebar} selectedProjectKey={props.selectedProjectKey} />
+      </ScreenContent>
+    </View>
   );
 }

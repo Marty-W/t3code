@@ -30,6 +30,7 @@ export const NAVIGATION_TAB_ICONS = {
   issues: "git.issue",
   // oxlint-disable-next-line t3code/no-sparkles-icon -- Match the dedicated Skills tab glyph in both native tab bars.
   skills: "sparkles",
+  projects: "folder",
   workflows: "point.3.connected.trianglepath.dotted",
   usage: "chart.bar.xaxis",
 } as const satisfies Readonly<Record<NavigationTab, AppSymbolName>>;
