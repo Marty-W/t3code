@@ -710,7 +710,6 @@ function AdaptiveWorkspaceLayoutContent(
     : 0;
   // Android's split content is a rounded card: keep it off the screen edge like the list card.
   const contentEndGap = Platform.OS === "android" && layout.usesSplitView ? 4 : 0;
-  // On a toggle both columns slide by one offset, so together they always fill the width.
   const stripSidebar =
     Platform.OS === "android" &&
     layout.usesSplitView &&
@@ -729,8 +728,8 @@ function AdaptiveWorkspaceLayoutContent(
       leadingWidth: navigationRailWidth,
       minWidth: sidebarMinWidth,
     });
-    // Don't drag the sidebar past the point where an open inspector would hide it.
-    const clamped = Math.min(next, width - inspectorColumnTargetWidth - INSPECTOR_MIN_MAIN_WIDTH);
+    const maxWidthWithOpenInspector = width - inspectorColumnTargetWidth - INSPECTOR_MIN_MAIN_WIDTH;
+    const clamped = Math.min(next, maxWidthWithOpenInspector);
     sidebarDrag.current.width = Math.max(sidebarMinWidth, clamped);
     setPrimarySidebarPreferredWidth(sidebarDrag.current.width);
   };
