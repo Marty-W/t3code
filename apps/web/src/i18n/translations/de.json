@@ -23765,18 +23765,7 @@
   "614cb7779d6932a5": "Keine Projekte verfügbar",
   "57e57ea4408ba6fb": "Füge ein Projekt hinzu, um diesen Skill zu testen.",
   "82a1a3e453033ce5": "Notiz in Warteschlange",
-  "afe5fbce0cad4284": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " vorgemerkte Notiz"],
-        "other": [["count"], " vorgemerkte Notizen"]
-      }
-    ]
-  ],
   "3ec5fb24a1d31358": "Löschen",
-  "b8dd0c49b88f4bb0": "Vorgemerkte Notiz entfernen",
   "a047fec55a3c6bd2": "Diese Passage prüfen",
   "055a27977fc3a790": "Skill-Details",
   "1c3502410de7989a": "Neuer Skill",
@@ -23845,12 +23834,59 @@
   "4ebad3a0708124a9": "Skills",
   "a33622b911f05719": "Umgebung verbinden",
   "88476ddeeb12c127": "Verbinde eine Umgebung, um ihre Skills zu durchsuchen.",
-  "cd2a13ba4fef0107": "Bearbeitungsmodus noch nicht verfügbar",
-  "3e59bee76439f37b": "Merke in der Zwischenzeit Notizen in der Leseansicht vor.",
   "5baaba19923e9332": "Skills-Arbeitsbereich",
   "2d42bdcb8d7fd63b": "Kern",
   "d021a7a68b325755": "Lokal im Repo",
   "1ec61066b0a9026f": "Extern",
   "12dfb50a505f3d6e": ["auto · ", ["bytes"]],
-  "d58696fa0dc16fe4": "manuell"
+  "d58696fa0dc16fe4": "manuell",
+  "12848f1a4ab170a9": "In nvim öffnen",
+  "8a10f7acc9a4d6e8": ["In nvim öffnen (o) · ", ["path"]],
+  "3cceb2ee3d8a0a2c": "Für diese Umgebung ist kein SSH- oder Remote-Host konfiguriert.",
+  "e3c0a956d23e98e7": [
+    "Auto: ",
+    ["before"],
+    " → 0 B (",
+    ["delta"],
+    ", Manuell) · Gesamt: ",
+    ["total"]
+  ],
+  "11d2abb919f5edef": ["Manuell (0 B Auto) · Gesamt: ", ["total"]],
+  "b78fae90f111f384": [
+    "Auto: ",
+    ["before"],
+    " → ",
+    ["after"],
+    " (",
+    ["delta"],
+    ") · Gesamt: ",
+    ["total"]
+  ],
+  "f4b37e5f12f24bad": ["Auto: ", ["bytes"], " · Gesamt: ", ["total"]],
+  "f5ef215b7661becc": "Auslöserbeschreibung",
+  "a5cc19e29d164b06": "Skill-Aufruf",
+  "18ee13819fc5994b": "Auto",
+  "cc015f9225e17743": "Manuell",
+  "8a8ccc11d63c9e29": "Frontmatter im Text bearbeitet",
+  "50cb34837af856c2": "Diese Datei ist gekürzt und hier schreibgeschützt. Öffne sie in nvim, um die gesamte Datei zu bearbeiten.",
+  "51f116d3e73530d4": "Iterations-Thread konnte nicht gestartet werden",
+  "7f82defcab3f887a": "Frontmatter",
+  "f2f0cfd0387d9774": "Bearbeitung",
+  "c33e2667518bac9c": "Abschnitt",
+  "591821b548c923ed": "Notiz",
+  "93588122692ad0be": "Thread wird geöffnet…",
+  "f537e6b5c84b6389": "In T3 iterieren",
+  "428b21aafa5ae4fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vorgemerkte Änderung"],
+        "other": [["count"], " vorgemerkte Änderungen"]
+      }
+    ]
+  ],
+  "ad54c1229d8f089c": "Füge ein Projekt hinzu, um an diesem Skill zu iterieren.",
+  "79de90c5df6da4d0": "Vorgemerkten Eintrag entfernen",
+  "64aa9fbc7851044b": "Konnte nicht in nvim geöffnet werden"
 }

@@ -23802,18 +23802,7 @@
   "614cb7779d6932a5": "Aucun projet disponible",
   "57e57ea4408ba6fb": "Ajoutez un projet pour tester ce skill.",
   "82a1a3e453033ce5": "Note mise en file",
-  "afe5fbce0cad4284": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " note en file"],
-        "other": [["count"], " notes en file"]
-      }
-    ]
-  ],
   "3ec5fb24a1d31358": "Effacer",
-  "b8dd0c49b88f4bb0": "Retirer la note en file",
   "a047fec55a3c6bd2": "Revoir ce passage",
   "055a27977fc3a790": "Détails du skill",
   "1c3502410de7989a": "Nouveau skill",
@@ -23882,12 +23871,59 @@
   "4ebad3a0708124a9": "Skills",
   "a33622b911f05719": "Connecter un environnement",
   "88476ddeeb12c127": "Connectez un environnement pour parcourir ses skills.",
-  "cd2a13ba4fef0107": "Le mode édition n'est pas encore disponible",
-  "3e59bee76439f37b": "En attendant, mettez des notes en file depuis la vue Lecture.",
   "5baaba19923e9332": "Espace Skills",
   "2d42bdcb8d7fd63b": "Base",
   "d021a7a68b325755": "Du dépôt",
   "1ec61066b0a9026f": "Externe",
   "12dfb50a505f3d6e": ["auto · ", ["bytes"]],
-  "d58696fa0dc16fe4": "manuel"
+  "d58696fa0dc16fe4": "manuel",
+  "12848f1a4ab170a9": "Ouvrir dans nvim",
+  "8a10f7acc9a4d6e8": ["Ouvrir dans nvim (o) · ", ["path"]],
+  "3cceb2ee3d8a0a2c": "Aucun hôte SSH ou distant n’est configuré pour cet environnement.",
+  "e3c0a956d23e98e7": [
+    "Auto : ",
+    ["before"],
+    " → 0 B (",
+    ["delta"],
+    ", Manuel) · Total : ",
+    ["total"]
+  ],
+  "11d2abb919f5edef": ["Manuel (0 B Auto) · Total : ", ["total"]],
+  "b78fae90f111f384": [
+    "Auto : ",
+    ["before"],
+    " → ",
+    ["after"],
+    " (",
+    ["delta"],
+    ") · Total : ",
+    ["total"]
+  ],
+  "f4b37e5f12f24bad": ["Auto : ", ["bytes"], " · Total : ", ["total"]],
+  "f5ef215b7661becc": "Description du déclencheur",
+  "a5cc19e29d164b06": "Invocation de la skill",
+  "18ee13819fc5994b": "Auto",
+  "cc015f9225e17743": "Manuel",
+  "8a8ccc11d63c9e29": "Frontmatter modifié dans le texte",
+  "50cb34837af856c2": "Ce fichier est tronqué et en lecture seule ici. Ouvrez-le dans nvim pour modifier le fichier complet.",
+  "51f116d3e73530d4": "Impossible de démarrer le fil d’itération",
+  "7f82defcab3f887a": "Frontmatter",
+  "f2f0cfd0387d9774": "Modification",
+  "c33e2667518bac9c": "Section",
+  "591821b548c923ed": "Note",
+  "93588122692ad0be": "Ouverture du fil…",
+  "f537e6b5c84b6389": "Itérer dans T3",
+  "428b21aafa5ae4fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " modification en file"],
+        "other": [["count"], " modifications en file"]
+      }
+    ]
+  ],
+  "ad54c1229d8f089c": "Ajoutez un projet pour itérer sur cette skill.",
+  "79de90c5df6da4d0": "Supprimer l’élément en file",
+  "64aa9fbc7851044b": "Impossible d’ouvrir dans nvim"
 }

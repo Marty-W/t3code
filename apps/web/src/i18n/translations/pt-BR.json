@@ -23703,18 +23703,7 @@
   "614cb7779d6932a5": "Nenhum projeto disponível",
   "57e57ea4408ba6fb": "Adicione um projeto para testar este skill.",
   "82a1a3e453033ce5": "Nota na fila",
-  "afe5fbce0cad4284": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nota na fila"],
-        "other": [["count"], " notas na fila"]
-      }
-    ]
-  ],
   "3ec5fb24a1d31358": "Limpar",
-  "b8dd0c49b88f4bb0": "Remover nota da fila",
   "a047fec55a3c6bd2": "Revisar este trecho",
   "055a27977fc3a790": "Detalhes do skill",
   "1c3502410de7989a": "Nova skill",
@@ -23783,12 +23772,59 @@
   "4ebad3a0708124a9": "Skills",
   "a33622b911f05719": "Conectar um ambiente",
   "88476ddeeb12c127": "Conecte um ambiente para explorar as skills dele.",
-  "cd2a13ba4fef0107": "O modo de edição ainda não está disponível",
-  "3e59bee76439f37b": "Enquanto isso, enfileire notas de trechos na visualização de leitura.",
   "5baaba19923e9332": "Espaço de skills",
   "2d42bdcb8d7fd63b": "Base",
   "d021a7a68b325755": "Do repositório",
   "1ec61066b0a9026f": "Externa",
   "12dfb50a505f3d6e": ["auto · ", ["bytes"]],
-  "d58696fa0dc16fe4": "manual"
+  "d58696fa0dc16fe4": "manual",
+  "12848f1a4ab170a9": "Abrir no nvim",
+  "8a10f7acc9a4d6e8": ["Abrir no nvim (o) · ", ["path"]],
+  "3cceb2ee3d8a0a2c": "Nenhum host SSH ou remoto está configurado para este ambiente.",
+  "e3c0a956d23e98e7": [
+    "Auto: ",
+    ["before"],
+    " → 0 B (",
+    ["delta"],
+    ", Manual) · Total: ",
+    ["total"]
+  ],
+  "11d2abb919f5edef": ["Manual (0 B Auto) · Total: ", ["total"]],
+  "b78fae90f111f384": [
+    "Auto: ",
+    ["before"],
+    " → ",
+    ["after"],
+    " (",
+    ["delta"],
+    ") · Total: ",
+    ["total"]
+  ],
+  "f4b37e5f12f24bad": ["Auto: ", ["bytes"], " · Total: ", ["total"]],
+  "f5ef215b7661becc": "Descrição do gatilho",
+  "a5cc19e29d164b06": "Invocação da skill",
+  "18ee13819fc5994b": "Auto",
+  "cc015f9225e17743": "Manual",
+  "8a8ccc11d63c9e29": "Frontmatter editado no texto",
+  "50cb34837af856c2": "Este arquivo está truncado e é somente leitura aqui. Abra no nvim para editar o arquivo completo.",
+  "51f116d3e73530d4": "Não foi possível iniciar a conversa de iteração",
+  "7f82defcab3f887a": "Frontmatter",
+  "f2f0cfd0387d9774": "Edição",
+  "c33e2667518bac9c": "Seção",
+  "591821b548c923ed": "Nota",
+  "93588122692ad0be": "Abrindo conversa…",
+  "f537e6b5c84b6389": "Iterar no T3",
+  "428b21aafa5ae4fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " alteração na fila"],
+        "other": [["count"], " alterações na fila"]
+      }
+    ]
+  ],
+  "ad54c1229d8f089c": "Adicione um projeto para iterar nesta skill.",
+  "79de90c5df6da4d0": "Remover item da fila",
+  "64aa9fbc7851044b": "Não foi possível abrir no nvim"
 }

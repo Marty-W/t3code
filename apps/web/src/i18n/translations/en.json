@@ -23394,18 +23394,7 @@
   "614cb7779d6932a5": "No projects available",
   "57e57ea4408ba6fb": "Add a project to test this skill.",
   "82a1a3e453033ce5": "Note queued",
-  "afe5fbce0cad4284": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " queued note"],
-        "other": [["count"], " queued notes"]
-      }
-    ]
-  ],
   "3ec5fb24a1d31358": "Clear",
-  "b8dd0c49b88f4bb0": "Remove queued note",
   "a047fec55a3c6bd2": "Review this passage",
   "055a27977fc3a790": "Skill detail",
   "1c3502410de7989a": "New skill",
@@ -23474,12 +23463,59 @@
   "4ebad3a0708124a9": "Skills",
   "a33622b911f05719": "Connect an environment",
   "88476ddeeb12c127": "Connect an environment to browse its skills.",
-  "cd2a13ba4fef0107": "Edit mode is not available yet",
-  "3e59bee76439f37b": "Queue passage notes from Read view in the meantime.",
   "5baaba19923e9332": "Skills workspace",
   "2d42bdcb8d7fd63b": "Core",
   "d021a7a68b325755": "Repo-local",
   "1ec61066b0a9026f": "External",
   "12dfb50a505f3d6e": ["auto · ", ["bytes"]],
-  "d58696fa0dc16fe4": "typed"
+  "d58696fa0dc16fe4": "typed",
+  "12848f1a4ab170a9": "Open in nvim",
+  "8a10f7acc9a4d6e8": ["Open in nvim (o) · ", ["path"]],
+  "3cceb2ee3d8a0a2c": "No SSH or remote host is configured for this environment.",
+  "e3c0a956d23e98e7": [
+    "Auto: ",
+    ["before"],
+    " → 0 B (",
+    ["delta"],
+    ", Typed) · Total: ",
+    ["total"]
+  ],
+  "11d2abb919f5edef": ["Typed (0 B Auto) · Total: ", ["total"]],
+  "b78fae90f111f384": [
+    "Auto: ",
+    ["before"],
+    " → ",
+    ["after"],
+    " (",
+    ["delta"],
+    ") · Total: ",
+    ["total"]
+  ],
+  "f4b37e5f12f24bad": ["Auto: ", ["bytes"], " · Total: ", ["total"]],
+  "f5ef215b7661becc": "Trigger description",
+  "a5cc19e29d164b06": "Skill invocation",
+  "18ee13819fc5994b": "Auto",
+  "cc015f9225e17743": "Typed",
+  "8a8ccc11d63c9e29": "Frontmatter edited in text",
+  "50cb34837af856c2": "This file is truncated and read-only here. Open in nvim to edit the full file.",
+  "51f116d3e73530d4": "Could not start iteration thread",
+  "7f82defcab3f887a": "Frontmatter",
+  "f2f0cfd0387d9774": "Edit",
+  "c33e2667518bac9c": "Section",
+  "591821b548c923ed": "Note",
+  "93588122692ad0be": "Opening thread…",
+  "f537e6b5c84b6389": "Iterate in T3",
+  "428b21aafa5ae4fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " queued change"],
+        "other": [["count"], " queued changes"]
+      }
+    ]
+  ],
+  "ad54c1229d8f089c": "Add a project to iterate on this skill.",
+  "79de90c5df6da4d0": "Remove queued item",
+  "64aa9fbc7851044b": "Could not open in nvim"
 }

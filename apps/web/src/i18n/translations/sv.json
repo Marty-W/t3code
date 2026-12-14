@@ -23535,18 +23535,7 @@
   "614cb7779d6932a5": "Inga projekt tillgängliga",
   "57e57ea4408ba6fb": "Lägg till ett projekt för att testa den här skillen.",
   "82a1a3e453033ce5": "Anteckning köad",
-  "afe5fbce0cad4284": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " köad anteckning"],
-        "other": [["count"], " köade anteckningar"]
-      }
-    ]
-  ],
   "3ec5fb24a1d31358": "Rensa",
-  "b8dd0c49b88f4bb0": "Ta bort köad anteckning",
   "a047fec55a3c6bd2": "Granska det här stycket",
   "055a27977fc3a790": "Skill-detaljer",
   "1c3502410de7989a": "Ny färdighet",
@@ -23615,12 +23604,59 @@
   "4ebad3a0708124a9": "Färdigheter",
   "a33622b911f05719": "Anslut en miljö",
   "88476ddeeb12c127": "Anslut en miljö för att se dess färdigheter.",
-  "cd2a13ba4fef0107": "Redigeringsläget är inte tillgängligt ännu",
-  "3e59bee76439f37b": "Köa styckeanteckningar från läsvyn under tiden.",
   "5baaba19923e9332": "Arbetsyta för skills",
   "2d42bdcb8d7fd63b": "Kärna",
   "d021a7a68b325755": "Lokal i repot",
   "1ec61066b0a9026f": "Extern",
   "12dfb50a505f3d6e": ["auto · ", ["bytes"]],
-  "d58696fa0dc16fe4": "manuell"
+  "d58696fa0dc16fe4": "manuell",
+  "12848f1a4ab170a9": "Öppna i nvim",
+  "8a10f7acc9a4d6e8": ["Öppna i nvim (o) · ", ["path"]],
+  "3cceb2ee3d8a0a2c": "Ingen SSH- eller fjärrvärd är konfigurerad för den här miljön.",
+  "e3c0a956d23e98e7": [
+    "Auto: ",
+    ["before"],
+    " → 0 B (",
+    ["delta"],
+    ", Manuell) · Totalt: ",
+    ["total"]
+  ],
+  "11d2abb919f5edef": ["Manuell (0 B Auto) · Totalt: ", ["total"]],
+  "b78fae90f111f384": [
+    "Auto: ",
+    ["before"],
+    " → ",
+    ["after"],
+    " (",
+    ["delta"],
+    ") · Totalt: ",
+    ["total"]
+  ],
+  "f4b37e5f12f24bad": ["Auto: ", ["bytes"], " · Totalt: ", ["total"]],
+  "f5ef215b7661becc": "Utlösarbeskrivning",
+  "a5cc19e29d164b06": "Skill-anrop",
+  "18ee13819fc5994b": "Auto",
+  "cc015f9225e17743": "Manuell",
+  "8a8ccc11d63c9e29": "Frontmatter redigerad i text",
+  "50cb34837af856c2": "Den här filen är trunkerad och skrivskyddad här. Öppna i nvim för att redigera hela filen.",
+  "51f116d3e73530d4": "Kunde inte starta iterationstråd",
+  "7f82defcab3f887a": "Frontmatter",
+  "f2f0cfd0387d9774": "Redigering",
+  "c33e2667518bac9c": "Avsnitt",
+  "591821b548c923ed": "Anteckning",
+  "93588122692ad0be": "Öppnar tråd…",
+  "f537e6b5c84b6389": "Iterera i T3",
+  "428b21aafa5ae4fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " köad ändring"],
+        "other": [["count"], " köade ändringar"]
+      }
+    ]
+  ],
+  "ad54c1229d8f089c": "Lägg till ett projekt för att iterera på den här skillen.",
+  "79de90c5df6da4d0": "Ta bort köad post",
+  "64aa9fbc7851044b": "Kunde inte öppna i nvim"
 }

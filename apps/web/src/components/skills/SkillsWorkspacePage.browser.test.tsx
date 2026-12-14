@@ -32,6 +32,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { PortalContainerContext } from "~/components/ui/portal-container";
 import { ToastProvider } from "~/components/ui/toast";
+import type { RemoteOpenState } from "~/remoteOpen";
 import { reviewEnvironment } from "~/state/review";
 import { serverEnvironment } from "~/state/server";
 import { vcsEnvironment } from "~/state/vcs";
@@ -242,7 +243,7 @@ function makeWorkspaceIo(): SkillWorkspaceIo {
   };
 }
 
-async function setup() {
+async function setup(remoteOpenState: RemoteOpenState = { mode: "local-exec" }) {
   const io = makeWorkspaceIo();
   const projects = makeProjects();
   const providers = makeProviders();
@@ -346,6 +347,7 @@ async function setup() {
   const onBack = vi.fn();
   const onOpenNewThread = vi.fn().mockResolvedValue({ draftId: "draft-1", threadId: "thread-1" });
   const onOpenScratchProject = vi.fn().mockResolvedValue({ id: SCRATCH_PROJECT_ID });
+  const onOpenInNvim = vi.fn<(url: string) => Promise<boolean>>().mockResolvedValue(true);
   const loadDiffFileContents = vi.fn().mockResolvedValue({
     _tag: "Success" as const,
     value: {
@@ -367,6 +369,8 @@ async function setup() {
     onBack,
     onOpenNewThread,
     onOpenScratchProject,
+    onOpenInNvim,
+    remoteOpenState,
     loadDiffFileContents,
     [Symbol.dispose]: () => registry.dispose(),
   };
@@ -387,6 +391,8 @@ function renderWorkspace(ctx: Awaited<ReturnType<typeof setup>>) {
             onBack={ctx.onBack}
             onOpenNewThread={ctx.onOpenNewThread}
             onOpenScratchProject={ctx.onOpenScratchProject}
+            onOpenInNvim={ctx.onOpenInNvim}
+            remoteOpenState={ctx.remoteOpenState}
             io={ctx.io}
             canReadFiles
             loadDiffFileContents={ctx.loadDiffFileContents}
@@ -582,7 +588,7 @@ describe("SkillsWorkspacePage", () => {
       expect(queue.notes[0]?.note).toBe("Clarify setup step");
     });
 
-    await expect.element(screen.getByText("1 queued note")).toBeVisible();
+    await expect.element(screen.getByText("1 queued change")).toBeVisible();
     expect(ctx.container.querySelector("[data-skill-queue-badge]")?.textContent).toBe("1");
 
     await selectSubstring(readEl, "Install dependencies");
@@ -662,7 +668,17 @@ describe("SkillsWorkspacePage", () => {
     ).toBe("true");
 
     await userEvent.keyboard("e");
-    await expect.element(page.getByText("Edit mode is not available yet")).toBeVisible();
+    await vi.waitFor(() => {
+      expect(
+        ctx.container.querySelector('[data-skill-mode="edit"]')?.getAttribute("aria-pressed"),
+      ).toBe("true");
+      expect(ctx.container.querySelector("[data-skill-edit-pane]")).not.toBeNull();
+    });
+
+    await userEvent.keyboard("r");
+    expect(
+      ctx.container.querySelector('[data-skill-mode="read"]')?.getAttribute("aria-pressed"),
+    ).toBe("true");
 
     await userEvent.keyboard("{Escape}");
     expect(ctx.onBack).toHaveBeenCalledTimes(1);
@@ -819,5 +835,222 @@ describe("SkillsWorkspacePage", () => {
     } finally {
       emptyRegistry.dispose();
     }
+  });
+
+  it("renders full-height Edit tab with live Auto/Typed frontmatter byte deltas", async () => {
+    using ctx = await setup();
+    await using screen = await renderWorkspace(ctx);
+
+    await expect.element(screen.getByRole("heading", { name: "alpha-core" })).toBeVisible();
+    await userEvent.click(ctx.container.querySelector('[data-skill-mode="edit"]')!);
+
+    await vi.waitFor(() => {
+      const shadowRoot = ctx.container.querySelector("diffs-container")?.shadowRoot;
+      expect(shadowRoot?.querySelector('[data-content][contenteditable="true"]')).not.toBeNull();
+    });
+
+    const editorShell = ctx.container.querySelector<HTMLElement>("[data-skill-code-editor]")!;
+    expect(editorShell.getBoundingClientRect().height).toBeGreaterThan(350);
+
+    const deltaEl = ctx.container.querySelector<HTMLElement>("[data-skill-trigger-delta]")!;
+    expect(deltaEl.textContent).toContain("Auto: 41 B · Total: 74 B");
+
+    const descriptionInput = screen.getByRole("textbox", { name: "Trigger description" });
+    await userEvent.type(descriptionInput, " Extra text.");
+    await vi.waitFor(() => {
+      expect(deltaEl.textContent).toContain("Auto: 41 B → 53 B (+12 B) · Total: 86 B");
+    });
+    expect(ctx.container.querySelector("[data-skill-queue-badge]")?.textContent).toBe("1");
+
+    await userEvent.click(ctx.container.querySelector('[data-skill-trigger-invoke="typed"]')!);
+    await vi.waitFor(() => {
+      expect(deltaEl.textContent).toContain("Auto: 41 B → 0 B (−41 B, Typed) · Total: 33 B");
+    });
+
+    await userEvent.click(ctx.container.querySelector("[data-skill-edit-reset]")!);
+    await vi.waitFor(() => {
+      expect(deltaEl.textContent).toContain("Auto: 41 B · Total: 74 B");
+      expect(ctx.container.querySelector("[data-skill-queue-badge]")).toBeNull();
+    });
+
+    await userEvent.click(screen.getByRole("tab", { name: "references/guide.md" }));
+    await vi.waitFor(() => {
+      expect(ctx.container.querySelector("[data-skill-file-header]")).not.toBeNull();
+      expect(ctx.container.querySelector("[data-skill-frontmatter-bar]")).toBeNull();
+    });
+    expect(ctx.container.querySelector("[data-skill-file-header]")?.textContent).toContain(
+      "guide.md",
+    );
+  });
+
+  it("accumulates Read annotation, frontmatter edit, and full-text edit in one queue and hands off via Iterate in T3", async () => {
+    using ctx = await setup();
+    await using screen = await renderWorkspace(ctx);
+
+    await expect
+      .element(
+        screen.getByText(
+          "Install dependencies and prepare the workspace carefully before running.",
+        ),
+      )
+      .toBeVisible();
+
+    const readEl = ctx.container.querySelector<HTMLElement>("[data-skill-read-scroll]")!;
+    await selectSubstring(readEl, "prepare the workspace carefully");
+    await userEvent.click(page.getByRole("button", { name: "Queue note" }));
+    await userEvent.type(
+      page.getByRole("textbox", { name: "Add an optional note" }),
+      "Clarify setup step",
+    );
+    await userEvent.click(page.getByRole("button", { name: "Queue note" }));
+
+    await userEvent.click(ctx.container.querySelector('[data-skill-mode="edit"]')!);
+    await vi.waitFor(() => {
+      const shadowRoot = ctx.container.querySelector("diffs-container")?.shadowRoot;
+      expect(shadowRoot?.querySelector('[data-content][contenteditable="true"]')).not.toBeNull();
+    });
+
+    await userEvent.click(ctx.container.querySelector('[data-skill-trigger-invoke="typed"]')!);
+
+    const shadowRoot = ctx.container.querySelector("diffs-container")!.shadowRoot!;
+    const bodyLine = shadowRoot.querySelector<HTMLElement>('[data-line="6"]');
+    expect(bodyLine).not.toBeNull();
+    await userEvent.click(bodyLine!);
+    await userEvent.keyboard(" UPDATED");
+
+    await vi.waitFor(() => {
+      expect(ctx.container.querySelector("[data-skill-queue-badge]")?.textContent).toBe("3");
+    });
+    await expect.element(screen.getByText("3 queued changes")).toBeVisible();
+
+    await userEvent.click(ctx.container.querySelector("[data-skill-queue-toggle]")!);
+    expect(ctx.container.querySelector('[data-skill-queue-item="trigger-edit"]')).not.toBeNull();
+    expect(ctx.container.querySelector('[data-skill-queue-item="fulltext-edit"]')).not.toBeNull();
+    expect(ctx.container.querySelector('[data-skill-queue-item="annotation"]')).not.toBeNull();
+
+    await userEvent.click(ctx.container.querySelector("[data-skill-iterate-button]")!);
+
+    await vi.waitFor(() => {
+      expect(ctx.onOpenNewThread).toHaveBeenCalledTimes(1);
+    });
+    const [projectRef, options] = ctx.onOpenNewThread.mock.calls[0]!;
+    expect(projectRef).toEqual({ environmentId: ENV_ID, projectId: AGENTS_PROJECT_ID });
+    expect(options.prompt).toContain("Update the `alpha-core` skill");
+    expect(options.prompt).toContain("## Trigger and invocation");
+    expect(options.prompt).toContain("auto → typed");
+    expect(options.prompt).toContain("## Full-text edits");
+    expect(options.prompt).toContain("UPDATED");
+    expect(options.prompt).toContain("## Passage annotations");
+    expect(options.prompt).toContain("> prepare the workspace carefully");
+    expect(options.prompt).toContain("Clarify setup step");
+
+    const queueKey = skillParamsKey({ environmentId: ENV_ID, skillId: "core:alpha-core" });
+    await vi.waitFor(() => {
+      expect(ctx.container.querySelector("[data-skill-review-queue-footer]")).toBeNull();
+      const queue = ctx.registry.get(skillReviewQueueAtom(queueKey));
+      expect(queue.triggerDraft).toBeNull();
+      expect(queue.notes).toHaveLength(0);
+    });
+  });
+
+  it("opens active skill file in nvim for local and remote hosts while guarding editor and input keystrokes", async () => {
+    using ctx = await setup();
+    await using screen = await renderWorkspace(ctx);
+
+    await expect.element(screen.getByRole("heading", { name: "alpha-core" })).toBeVisible();
+
+    await userEvent.click(ctx.container.querySelector("[data-skill-open-nvim]")!);
+    await vi.waitFor(() => {
+      expect(ctx.onOpenInNvim).toHaveBeenCalledWith(
+        "zed://ssh/localhost/home/martin/agents/skills/core/alpha-core/SKILL.md?mode=nvim",
+      );
+    });
+
+    ctx.onOpenInNvim.mockClear();
+    await userEvent.keyboard("o");
+    await vi.waitFor(() => {
+      expect(ctx.onOpenInNvim).toHaveBeenCalledWith(
+        "zed://ssh/localhost/home/martin/agents/skills/core/alpha-core/SKILL.md?mode=nvim",
+      );
+    });
+
+    ctx.onOpenInNvim.mockClear();
+    await userEvent.click(screen.getByRole("tab", { name: "references/guide.md" }));
+    await expect
+      .element(
+        screen.getByText("Detailed supporting instructions live inside references/guide.md."),
+      )
+      .toBeVisible();
+    await userEvent.keyboard("o");
+    await vi.waitFor(() => {
+      expect(ctx.onOpenInNvim).toHaveBeenCalledWith(
+        "zed://ssh/localhost/home/martin/agents/skills/core/alpha-core/references/guide.md?mode=nvim",
+      );
+    });
+
+    await userEvent.click(screen.getByRole("tab", { name: "SKILL.md" }));
+    await userEvent.click(ctx.container.querySelector('[data-skill-mode="edit"]')!);
+    await vi.waitFor(() => {
+      const shadowRoot = ctx.container.querySelector("diffs-container")?.shadowRoot;
+      expect(shadowRoot?.querySelector('[data-content][contenteditable="true"]')).not.toBeNull();
+    });
+
+    ctx.onOpenInNvim.mockClear();
+    const descriptionInput = screen.getByRole("textbox", { name: "Trigger description" });
+    await userEvent.type(descriptionInput, " oje");
+    expect(ctx.onOpenInNvim).not.toHaveBeenCalled();
+    expect(
+      ctx.container.querySelector('[data-skill-mode="edit"]')?.getAttribute("aria-pressed"),
+    ).toBe("true");
+
+    const shadowRoot = ctx.container.querySelector("diffs-container")!.shadowRoot!;
+    const bodyLine = shadowRoot.querySelector<HTMLElement>('[data-line="6"]')!;
+    await userEvent.click(bodyLine);
+    await userEvent.keyboard("ojr{Escape}");
+    expect(ctx.onOpenInNvim).not.toHaveBeenCalled();
+    expect(ctx.onBack).not.toHaveBeenCalled();
+    expect(
+      ctx.container.querySelector('[data-skill-mode="edit"]')?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    await expect.element(screen.getByRole("heading", { name: "alpha-core" })).toBeVisible();
+  });
+
+  it("opens active skill file in nvim for remote hosts and disables when remote open is unavailable", async () => {
+    using remoteCtx = await setup({
+      mode: "remote-links",
+      host: { kind: "ssh-alias", host: "devbox", username: "martin" },
+    });
+    {
+      await using remoteScreen = await renderWorkspace(remoteCtx);
+      await expect.element(remoteScreen.getByRole("heading", { name: "alpha-core" })).toBeVisible();
+
+      await userEvent.click(remoteCtx.container.querySelector("[data-skill-open-nvim]")!);
+      await vi.waitFor(() => {
+        expect(remoteCtx.onOpenInNvim).toHaveBeenCalledWith(
+          "zed://ssh/martin@devbox/home/martin/agents/skills/core/alpha-core/SKILL.md?mode=nvim",
+        );
+      });
+
+      remoteCtx.onOpenInNvim.mockClear();
+      await userEvent.keyboard("o");
+      await vi.waitFor(() => {
+        expect(remoteCtx.onOpenInNvim).toHaveBeenCalledWith(
+          "zed://ssh/martin@devbox/home/martin/agents/skills/core/alpha-core/SKILL.md?mode=nvim",
+        );
+      });
+    }
+
+    using unavailableCtx = await setup({ mode: "remote-unavailable" });
+    await using unavailableScreen = await renderWorkspace(unavailableCtx);
+    await expect
+      .element(unavailableScreen.getByRole("heading", { name: "alpha-core" }))
+      .toBeVisible();
+    await expect
+      .element(unavailableScreen.getByRole("button", { name: "Open in nvim" }))
+      .toBeDisabled();
+
+    await userEvent.keyboard("o");
+    expect(unavailableCtx.onOpenInNvim).not.toHaveBeenCalled();
+    await expect.element(page.getByText("Could not open in nvim")).toBeVisible();
   });
 });

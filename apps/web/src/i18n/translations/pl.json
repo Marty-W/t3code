@@ -25340,20 +25340,7 @@
   "614cb7779d6932a5": "Brak dostępnych projektów",
   "57e57ea4408ba6fb": "Dodaj projekt, aby przetestować ten skill.",
   "82a1a3e453033ce5": "Dodano notatkę do kolejki",
-  "afe5fbce0cad4284": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " notatka w kolejce"],
-        "few": [["count"], " notatki w kolejce"],
-        "many": [["count"], " notatek w kolejce"],
-        "other": [["count"], " notatek w kolejce"]
-      }
-    ]
-  ],
   "3ec5fb24a1d31358": "Wyczyść",
-  "b8dd0c49b88f4bb0": "Usuń notatkę z kolejki",
   "a047fec55a3c6bd2": "Sprawdź ten fragment",
   "055a27977fc3a790": "Szczegóły skilla",
   "1c3502410de7989a": "Nowa umiejętność",
@@ -25422,12 +25409,61 @@
   "4ebad3a0708124a9": "Umiejętności",
   "a33622b911f05719": "Połącz środowisko",
   "88476ddeeb12c127": "Połącz się ze środowiskiem, aby przeglądać jego umiejętności.",
-  "cd2a13ba4fef0107": "Tryb edycji nie jest jeszcze dostępny",
-  "3e59bee76439f37b": "W międzyczasie dodawaj notatki do fragmentów w widoku odczytu.",
   "5baaba19923e9332": "Obszar roboczy skilli",
   "2d42bdcb8d7fd63b": "Podstawowe",
   "d021a7a68b325755": "W repozytorium",
   "1ec61066b0a9026f": "Zewnętrzne",
   "12dfb50a505f3d6e": ["auto · ", ["bytes"]],
-  "d58696fa0dc16fe4": "ręcznie"
+  "d58696fa0dc16fe4": "ręcznie",
+  "12848f1a4ab170a9": "Otwórz w nvim",
+  "8a10f7acc9a4d6e8": ["Otwórz w nvim (o) · ", ["path"]],
+  "3cceb2ee3d8a0a2c": "Dla tego środowiska nie skonfigurowano hosta SSH ani zdalnego.",
+  "e3c0a956d23e98e7": [
+    "Auto: ",
+    ["before"],
+    " → 0 B (",
+    ["delta"],
+    ", Ręcznie) · Razem: ",
+    ["total"]
+  ],
+  "11d2abb919f5edef": ["Ręcznie (0 B Auto) · Razem: ", ["total"]],
+  "b78fae90f111f384": [
+    "Auto: ",
+    ["before"],
+    " → ",
+    ["after"],
+    " (",
+    ["delta"],
+    ") · Razem: ",
+    ["total"]
+  ],
+  "f4b37e5f12f24bad": ["Auto: ", ["bytes"], " · Razem: ", ["total"]],
+  "f5ef215b7661becc": "Opis wyzwalacza",
+  "a5cc19e29d164b06": "Wywołanie umiejętności",
+  "18ee13819fc5994b": "Auto",
+  "cc015f9225e17743": "Ręcznie",
+  "8a8ccc11d63c9e29": "Frontmatter edytowany w tekście",
+  "50cb34837af856c2": "Ten plik jest skrócony i tylko do odczytu. Otwórz go w nvim, aby edytować cały plik.",
+  "51f116d3e73530d4": "Nie udało się uruchomić wątku iteracji",
+  "7f82defcab3f887a": "Frontmatter",
+  "f2f0cfd0387d9774": "Edycja",
+  "c33e2667518bac9c": "Sekcja",
+  "591821b548c923ed": "Notatka",
+  "93588122692ad0be": "Otwieranie wątku…",
+  "f537e6b5c84b6389": "Iteruj w T3",
+  "428b21aafa5ae4fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zmiana w kolejce"],
+        "few": [["count"], " zmiany w kolejce"],
+        "many": [["count"], " zmian w kolejce"],
+        "other": [["count"], " zmiany w kolejce"]
+      }
+    ]
+  ],
+  "ad54c1229d8f089c": "Dodaj projekt, aby iterować nad tą umiejętnością.",
+  "79de90c5df6da4d0": "Usuń element z kolejki",
+  "64aa9fbc7851044b": "Nie udało się otworzyć w nvim"
 }

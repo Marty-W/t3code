@@ -13,8 +13,6 @@ import {
   type SkillReviewQueueState,
 } from "@t3tools/client-runtime/skills/tweak";
 import {
-  clearSkillReviewQueue,
-  removeSkillReviewNote,
   skillReviewQueueAtom,
   upsertSkillReviewNote,
 } from "@t3tools/client-runtime/skills/tweak-store";
@@ -32,19 +30,17 @@ import {
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import { fileBasename } from "@t3tools/shared/path";
-import { msg, part, plural, T, useGT, Var } from "gt-react";
+import { msg, T, useGT, Var } from "gt-react";
 import {
   ArrowLeftIcon,
   CheckIcon,
-  ChevronDownIcon,
   ChevronRightIcon,
   CopyIcon,
   FileDiffIcon,
   ListTreeIcon,
   PlayIcon,
   PlusIcon,
-  Trash2Icon,
-  XIcon,
+  SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import {
   useContext,
@@ -68,9 +64,17 @@ import { useScratchProject } from "~/hooks/useScratchProject";
 import { m } from "~/i18n/messages";
 import { observeResize } from "~/lib/observeResize";
 import { cn, randomUUID } from "~/lib/utils";
+import { useRemoteOpenState, type RemoteOpenState } from "~/remoteOpen";
 import { useEnvironmentScope } from "~/state/session";
 import { SkillDiffDialog, type SkillDiffFileContentsLoader } from "./SkillDiffDialog";
+import { SkillEditPane } from "./SkillEditPane";
+import {
+  buildSkillNvimUrl,
+  launchSkillInNvim,
+  resolveSkillActiveAbsolutePath,
+} from "./skillNvimOpen";
 import { SkillBadges } from "./skillPresentation";
+import { SkillReviewQueueFooter } from "./SkillReviewQueueFooter";
 import { SkillSelectionToolbar } from "./SkillSelectionToolbar";
 import { useWebSkillDocument } from "./useWebSkillDocument";
 
@@ -117,91 +121,11 @@ function findHeadingElement(
   return headings[sectionIndex] ?? null;
 }
 
-function SkillQueuedNotesPreview({
-  queueKey,
-  notes,
-}: {
-  readonly queueKey: string;
-  readonly notes: readonly SkillQueuedNote[];
-}) {
-  const gt = useGT();
-  const registry = useContext(RegistryContext);
-  const [expanded, setExpanded] = useState(false);
-  const count = notes.length;
-
-  return (
-    <div
-      data-skill-review-queue-preview=""
-      className="shrink-0 border-t border-border bg-muted/30 px-5 py-2.5"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((value) => !value)}
-          className="flex min-w-0 cursor-pointer items-center gap-1.5 text-xs font-medium text-foreground hover:text-foreground/80"
-        >
-          {expanded ? (
-            <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          )}
-          <Badge variant="info" size="sm">
-            {count}
-          </Badge>
-          <span>
-            {gt`${plural({ count }, { one: part`${{ count }} queued note`, other: part`${{ count }} queued notes` })}`}
-          </span>
-        </button>
-        <Button
-          type="button"
-          size="micro"
-          variant="ghost-muted"
-          onClick={() => clearSkillReviewQueue(registry, queueKey)}
-        >
-          <Trash2Icon />
-          {gt`Clear`}
-        </Button>
-      </div>
-      {expanded ? (
-        <ul className="mt-2 flex max-h-44 flex-col gap-1.5 overflow-y-auto">
-          {notes.map((item) => (
-            <li
-              key={item.id}
-              className="flex items-start justify-between gap-2 rounded-md border border-border bg-background/80 px-2.5 py-1.5 text-xs"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-2xs text-muted-foreground">
-                  {fileBasename(item.file)}
-                </div>
-                {item.quote ? (
-                  <p className="mt-0.5 line-clamp-1 border-l-2 border-primary/50 pl-2 text-2xs text-muted-foreground">
-                    {item.quote}
-                  </p>
-                ) : null}
-                <p className="mt-0.5 whitespace-pre-wrap text-foreground">{item.note}</p>
-              </div>
-              <Button
-                type="button"
-                size="icon-micro"
-                variant="ghost-muted"
-                aria-label={gt`Remove queued note`}
-                onClick={() => removeSkillReviewNote(registry, queueKey, item.id)}
-              >
-                <XIcon />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
 export function SkillDetailPane({
   environmentId,
   skill,
   catalogItems,
+  totalAutoDescBytes,
   catalogIsLoading,
   catalogError,
   onRefreshCatalog,
@@ -225,11 +149,14 @@ export function SkillDetailPane({
   canReadFiles: canReadFilesOverride,
   onOpenNewThread,
   onOpenScratchProject,
+  onOpenInNvim,
+  remoteOpenState: remoteOpenStateOverride,
   loadDiffFileContents,
 }: {
   readonly environmentId: EnvironmentId | null;
   readonly skill: SkillCatalogItem | null;
   readonly catalogItems: readonly SkillCatalogItem[];
+  readonly totalAutoDescBytes?: number | undefined;
   readonly catalogIsLoading: boolean;
   readonly catalogError: string | null;
   readonly onRefreshCatalog: () => void;
@@ -260,12 +187,16 @@ export function SkillDetailPane({
         failureTitle?: string,
       ) => Promise<{ readonly id: ProjectId } | null>)
     | undefined;
+  readonly onOpenInNvim?: ((url: string) => Promise<boolean>) | undefined;
+  readonly remoteOpenState?: RemoteOpenState | undefined;
   readonly loadDiffFileContents?: SkillDiffFileContentsLoader | undefined;
 }) {
   const gt = useGT();
   const registry = useContext(RegistryContext);
   const scopeCanReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
   const canReadFiles = canReadFilesOverride ?? scopeCanReadFiles;
+  const detectedRemoteOpenState = useRemoteOpenState(environmentId);
+  const remoteOpenState = remoteOpenStateOverride ?? detectedRemoteOpenState;
   const defaultNewThread = useNewThreadHandler();
   const openNewThread = onOpenNewThread ?? defaultNewThread;
   const { openScratchProject: defaultOpenScratch } = useScratchProject();
@@ -380,10 +311,6 @@ export function SkillDetailPane({
   };
 
   const handleModeSelection = (nextMode: SkillDetailMode) => {
-    if (nextMode === "edit" && !renderEditPane) {
-      onModeChange?.("edit");
-      return;
-    }
     onModeChange?.(nextMode);
   };
 
@@ -512,7 +439,22 @@ export function SkillDetailPane({
   const activeFileLabel = activeFile
     ? (activeFileEntry?.skillRelativePath ?? fileBasename(activeFile))
     : "";
-  const effectiveMode: SkillDetailMode = mode === "edit" && renderEditPane ? "edit" : "read";
+  const effectiveMode: SkillDetailMode = mode === "edit" && workspace ? "edit" : "read";
+  const currentTotalAutoBytes =
+    totalAutoDescBytes ??
+    catalogItems.reduce(
+      (sum, item) => sum + (item.enabled && item.invoke === "auto" ? item.descBytes : 0),
+      0,
+    );
+  const activeAbsolutePath = resolveSkillActiveAbsolutePath(
+    skill,
+    activeFile ?? initialFilePath ?? workspace?.skillMdPath ?? null,
+  );
+  const nvimUrl =
+    environmentId !== null ? buildSkillNvimUrl(remoteOpenState, activeAbsolutePath) : null;
+  const handleOpenInNvim = () => {
+    void launchSkillInNvim({ url: nvimUrl, openUrl: onOpenInNvim });
+  };
 
   return (
     <section
@@ -609,6 +551,28 @@ export function SkillDetailPane({
                 <Button
                   type="button"
                   size="xs"
+                  variant="outline"
+                  data-skill-open-nvim=""
+                  disabled={nvimUrl === null}
+                  onClick={handleOpenInNvim}
+                >
+                  <SquareArrowOutUpRightIcon />
+                  {gt`Open in nvim`}
+                </Button>
+              }
+              label={
+                nvimUrl !== null
+                  ? gt`Open in nvim (o) · ${{ path: activeAbsolutePath }}`
+                  : gt`No SSH or remote host is configured for this environment.`
+              }
+              side="bottom"
+            />
+
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="xs"
                   variant="ghost"
                   aria-label={gt`Copy path`}
                   onClick={() => copyToClipboard(skill.rawPath)}
@@ -675,15 +639,29 @@ export function SkillDetailPane({
       </header>
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {effectiveMode === "edit" && renderEditPane && state.status === "ready" ? (
-          renderEditPane({
-            skill,
-            state,
-            queueKey,
-            queue,
-            originalDescription,
-            originalInvoke,
-          })
+        {effectiveMode === "edit" && state.status === "ready" ? (
+          renderEditPane ? (
+            renderEditPane({
+              skill,
+              state,
+              queueKey,
+              queue,
+              originalDescription,
+              originalInvoke,
+            })
+          ) : (
+            <SkillEditPane
+              skill={skill}
+              state={state}
+              queueKey={queueKey}
+              queue={queue}
+              originalDescription={originalDescription}
+              originalInvoke={originalInvoke}
+              currentTotalAutoBytes={currentTotalAutoBytes}
+              onOpenInNvim={handleOpenInNvim}
+              canOpenInNvim={nvimUrl !== null}
+            />
+          )
         ) : (
           <>
             <div
@@ -868,7 +846,15 @@ export function SkillDetailPane({
             loading: state.status === "loading",
           })
         ) : (
-          <SkillQueuedNotesPreview queueKey={queueKey} notes={effectiveQueue} />
+          <SkillReviewQueueFooter
+            environmentId={environmentId}
+            skill={skill}
+            queueKey={queueKey}
+            notes={effectiveQueue}
+            editProject={editProject}
+            loading={state.status === "loading"}
+            onOpenNewThread={openNewThread}
+          />
         )
       ) : null}
 

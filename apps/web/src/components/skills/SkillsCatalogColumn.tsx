@@ -5,6 +5,7 @@ import {
   type SkillProviderFilter,
 } from "@t3tools/client-runtime/skills/list-state";
 import { skillParamsKey } from "@t3tools/client-runtime/skills/params";
+import { collectEffectiveSkillQueue } from "@t3tools/client-runtime/skills/tweak";
 import { skillReviewQueueAtom } from "@t3tools/client-runtime/skills/tweak-store";
 import type { SkillCatalogItem } from "@t3tools/client-runtime/skills/types";
 import type { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
@@ -39,10 +40,23 @@ export interface SkillProviderOption {
   readonly label: string;
 }
 
-function SkillRowQueueBadge({ queueKey }: { readonly queueKey: string }) {
+function SkillRowQueueBadge({
+  queueKey,
+  item,
+}: {
+  readonly queueKey: string;
+  readonly item: SkillCatalogItem;
+}) {
   const gt = useGT();
   const queue = useAtomValue(skillReviewQueueAtom(queueKey));
-  const count = queue.notes.length + (queue.triggerDraft ? 1 : 0);
+  const count = item.workspace
+    ? collectEffectiveSkillQueue({
+        queue,
+        skillMdPath: item.workspace.skillMdPath,
+        originalDescription: item.description,
+        originalInvoke: item.invoke,
+      }).length
+    : queue.notes.length;
   if (count === 0) return null;
   return (
     <Badge variant="info" size="sm" data-skill-queue-badge="" aria-label={gt`${{ count }} queued`}>
@@ -478,7 +492,7 @@ export function SkillsCatalogColumn({
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                       {item.name}
                     </span>
-                    <SkillRowQueueBadge queueKey={queueKey} />
+                    <SkillRowQueueBadge queueKey={queueKey} item={item} />
                     {providerHint ? (
                       <span className="max-w-[40%] shrink-0 truncate text-2xs text-muted-foreground">
                         {providerHint}

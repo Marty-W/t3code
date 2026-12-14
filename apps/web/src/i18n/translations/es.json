@@ -23694,18 +23694,7 @@
   "614cb7779d6932a5": "No hay proyectos disponibles",
   "57e57ea4408ba6fb": "Añade un proyecto para probar este skill.",
   "82a1a3e453033ce5": "Nota en cola",
-  "afe5fbce0cad4284": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nota en cola"],
-        "other": [["count"], " notas en cola"]
-      }
-    ]
-  ],
   "3ec5fb24a1d31358": "Borrar",
-  "b8dd0c49b88f4bb0": "Quitar nota en cola",
   "a047fec55a3c6bd2": "Revisar este pasaje",
   "055a27977fc3a790": "Detalle del skill",
   "1c3502410de7989a": "Nueva skill",
@@ -23774,12 +23763,59 @@
   "4ebad3a0708124a9": "Skills",
   "a33622b911f05719": "Conectar un entorno",
   "88476ddeeb12c127": "Conecta un entorno para explorar sus skills.",
-  "cd2a13ba4fef0107": "El modo de edición aún no está disponible",
-  "3e59bee76439f37b": "Mientras tanto, encola notas de pasajes desde la vista de lectura.",
   "5baaba19923e9332": "Espacio de skills",
   "2d42bdcb8d7fd63b": "Base",
   "d021a7a68b325755": "Del repositorio",
   "1ec61066b0a9026f": "Externa",
   "12dfb50a505f3d6e": ["auto · ", ["bytes"]],
-  "d58696fa0dc16fe4": "manual"
+  "d58696fa0dc16fe4": "manual",
+  "12848f1a4ab170a9": "Abrir en nvim",
+  "8a10f7acc9a4d6e8": ["Abrir en nvim (o) · ", ["path"]],
+  "3cceb2ee3d8a0a2c": "No hay ningún host SSH o remoto configurado para este entorno.",
+  "e3c0a956d23e98e7": [
+    "Auto: ",
+    ["before"],
+    " → 0 B (",
+    ["delta"],
+    ", Manual) · Total: ",
+    ["total"]
+  ],
+  "11d2abb919f5edef": ["Manual (0 B Auto) · Total: ", ["total"]],
+  "b78fae90f111f384": [
+    "Auto: ",
+    ["before"],
+    " → ",
+    ["after"],
+    " (",
+    ["delta"],
+    ") · Total: ",
+    ["total"]
+  ],
+  "f4b37e5f12f24bad": ["Auto: ", ["bytes"], " · Total: ", ["total"]],
+  "f5ef215b7661becc": "Descripción del disparador",
+  "a5cc19e29d164b06": "Invocación de skill",
+  "18ee13819fc5994b": "Auto",
+  "cc015f9225e17743": "Manual",
+  "8a8ccc11d63c9e29": "Frontmatter editado en el texto",
+  "50cb34837af856c2": "Este archivo está truncado y es de solo lectura aquí. Ábrelo en nvim para editar el archivo completo.",
+  "51f116d3e73530d4": "No se pudo iniciar el hilo de iteración",
+  "7f82defcab3f887a": "Frontmatter",
+  "f2f0cfd0387d9774": "Edición",
+  "c33e2667518bac9c": "Sección",
+  "591821b548c923ed": "Nota",
+  "93588122692ad0be": "Abriendo hilo…",
+  "f537e6b5c84b6389": "Iterar en T3",
+  "428b21aafa5ae4fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cambio en cola"],
+        "other": [["count"], " cambios en cola"]
+      }
+    ]
+  ],
+  "ad54c1229d8f089c": "Añade un proyecto para iterar sobre esta skill.",
+  "79de90c5df6da4d0": "Quitar elemento en cola",
+  "64aa9fbc7851044b": "No se pudo abrir en nvim"
 }

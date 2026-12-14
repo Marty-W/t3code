@@ -27,23 +27,27 @@ import type {
   ServerProvider,
 } from "@t3tools/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { msg, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "~/components/chat/composerFocusRedirect";
 import { useNavigateToMainApp } from "~/components/sidebar/mainAppLocation";
 import { SidebarInset } from "~/components/ui/sidebar";
-import { toastManager } from "~/components/ui/toast";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useScratchProject } from "~/hooks/useScratchProject";
-import { m } from "~/i18n/messages";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { observeResize } from "~/lib/observeResize";
 import { useOwnerWindow } from "~/lib/ownerWindow";
+import { useRemoteOpenState, type RemoteOpenState } from "~/remoteOpen";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { SkillDetailPane, type SkillDetailMode } from "./SkillDetailPane";
 import type { SkillDiffFileContentsLoader } from "./SkillDiffDialog";
+import {
+  buildSkillNvimUrl,
+  launchSkillInNvim,
+  resolveSkillActiveAbsolutePath,
+} from "./skillNvimOpen";
 import { SkillsCatalogColumn, type SkillEnvironmentOption } from "./SkillsCatalogColumn";
 import { useWebSkillsCatalog } from "./useWebSkillsCatalog";
 
@@ -66,6 +70,16 @@ export interface SkillsCatalogViewData {
 
 const READ_LINE_SCROLL_PX = 72;
 
+function isEditableKeyboardEvent(event: KeyboardEvent, doc: Document): boolean {
+  if (isEditableFocused(event.target) || isEditableFocused(doc.activeElement)) {
+    return true;
+  }
+  for (const node of event.composedPath()) {
+    if (isEditableFocused(node)) return true;
+  }
+  return false;
+}
+
 export function SkillsWorkspaceView({
   activeEnvironmentId,
   connectedEnvironments,
@@ -76,6 +90,8 @@ export function SkillsWorkspaceView({
   onBack,
   onOpenNewThread,
   onOpenScratchProject,
+  onOpenInNvim,
+  remoteOpenState: remoteOpenStateOverride,
   io,
   canReadFiles,
   loadDiffFileContents,
@@ -97,6 +113,8 @@ export function SkillsWorkspaceView({
         failureTitle?: string,
       ) => Promise<{ readonly id: ProjectId } | null>)
     | undefined;
+  readonly onOpenInNvim?: ((url: string) => Promise<boolean>) | undefined;
+  readonly remoteOpenState?: RemoteOpenState | undefined;
   readonly io?: SkillWorkspaceIo | null | undefined;
   readonly canReadFiles?: boolean | undefined;
   readonly loadDiffFileContents?: SkillDiffFileContentsLoader | undefined;
@@ -104,6 +122,8 @@ export function SkillsWorkspaceView({
   const gt = useGT();
   const messages = useMessages();
   const view = useOwnerWindow();
+  const detectedRemoteOpenState = useRemoteOpenState(activeEnvironmentId);
+  const remoteOpenState = remoteOpenStateOverride ?? detectedRemoteOpenState;
 
   const [query, setQuery] = useState("");
   const [origin, setOrigin] = useState<SkillOriginFilter>(DEFAULT_SKILL_LIST_FILTER.origin);
@@ -254,17 +274,8 @@ export function SkillsWorkspaceView({
   };
 
   const handleModeChange = (nextMode: SkillDetailMode) => {
-    if (nextMode === "edit") {
-      toastManager.add({
-        id: "skills-edit-mode-pending",
-        type: "info",
-        title: m(msg("Edit mode is not available yet")),
-        description: m(msg("Queue passage notes from Read view in the meantime.")),
-      });
-      setMode("read");
-      return;
-    }
-    setMode("read");
+    if (nextMode === "edit" && !selectedSkill?.workspace) return;
+    setMode(nextMode);
   };
 
   const focusReadPane = () => {
@@ -304,11 +315,11 @@ export function SkillsWorkspaceView({
   const onWorkspaceKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing) return;
     if (isCommandPaletteOpen()) return;
-    if (isEditableFocused(event.target)) {
+    const doc = view.document;
+    if (isEditableKeyboardEvent(event, doc)) {
       pendingGRef.current = false;
       return;
     }
-    const doc = view.document;
     if (
       doc.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) ||
       doc.querySelector("[data-skill-selection-toolbar]")
@@ -452,8 +463,21 @@ export function SkillsWorkspaceView({
     }
 
     if (event.key === "e" && !event.shiftKey) {
+      if (!selectedSkill?.workspace) return;
       event.preventDefault();
       handleModeChange("edit");
+      return;
+    }
+
+    if (event.key === "o" && !event.shiftKey) {
+      if (!selectedSkill || !activeEnvironmentId) return;
+      event.preventDefault();
+      const absolutePath = resolveSkillActiveAbsolutePath(
+        selectedSkill,
+        activeFilePath ?? selectedSkill.workspace?.skillMdPath ?? null,
+      );
+      const url = buildSkillNvimUrl(remoteOpenState, absolutePath);
+      void launchSkillInNvim({ url, openUrl: onOpenInNvim });
     }
   });
 
@@ -518,6 +542,7 @@ export function SkillsWorkspaceView({
           environmentId={activeEnvironmentId}
           skill={selectedSkill}
           catalogItems={catalog.items}
+          totalAutoDescBytes={catalog.summary.totalAutoDescBytes}
           catalogIsLoading={catalog.isLoading}
           catalogError={catalog.error}
           onRefreshCatalog={handleRefresh}
@@ -549,6 +574,8 @@ export function SkillsWorkspaceView({
           canReadFiles={canReadFiles}
           onOpenNewThread={onOpenNewThread}
           onOpenScratchProject={onOpenScratchProject}
+          onOpenInNvim={onOpenInNvim}
+          remoteOpenState={remoteOpenStateOverride}
           loadDiffFileContents={loadDiffFileContents}
         />
       </div>
