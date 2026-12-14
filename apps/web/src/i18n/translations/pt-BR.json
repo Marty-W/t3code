@@ -23471,5 +23471,213 @@
   "88825bfe5dcce905": "Choose a different passage",
   "3601d6c9430b5759": "Choose passage",
   "12b3f524711d2d6d": "This text appears more than once. Choose the passage you selected.",
-  "829caa960a4ac805": ["Auto: ", ["count"], " · Descrições: ", ["bytes"]]
+  "829caa960a4ac805": ["Auto: ", ["count"], " · Descrições: ", ["bytes"]],
+  "eaf0c95ca2552f17": "Effort",
+  "3e38a1728bc3bed7": "Reasoning",
+  "9ac3081030c7f4ff": "Variant",
+  "b7342436907c8f3e": "Feature builds and refactoring workers",
+  "861742b32446bd11": "Investigation and fix workers for bug playbooks",
+  "feaaa5bf1cd217a2": "Profiling and performance optimization workers",
+  "964baea5e38b5eaa": "Iterative metric-driven optimization runs",
+  "feddf91a86bdfa7f": "Reviews, writing, and judgment calls",
+  "7385317a0c7685c2": "Competing multi-model runners in bakeoffs",
+  "e6762e73f7b2f255": "Independent cross-family judges for arena",
+  "f5813ffec2a43902": "Parallel workers for routine edits and checks",
+  "4edface7e1b54d53": "Multi-model critique and review panel",
+  "f9133d4c55743b6a": ["Used by ", ["skill"]],
+  "b447d6cc43e835b5": "On",
+  "ed17ac793bde3d1e": "Invalid models.json: expected an object",
+  "672825ecce88b6d2": "Invalid models.json: missing tiers map",
+  "c204a6015f8f5fee": "Invalid models.json: missing roles list",
+  "eaa51f738af7b1b0": ["Invalid models.json: tier \"", ["tier"], "\" is malformed"],
+  "ae97c2776db9124b": "Invalid models.json: role entry is malformed",
+  "0c16784e50ac6999": "Invalid models.json: role requires string role and tier",
+  "d667896d1c17f016": "Entry cannot be empty",
+  "4040b5e755a8abca": ["\"", ["entry"], "\": ", ["target"], " takes no options"],
+  "f0769f0693df3407": ["\"", ["entry"], "\" does not start with <provider>/<model>"],
+  "969c46ec2ff6e08f": ["\"", ["entry"], "\": \"", ["pair"], "\" is not <optionId>=<value>"],
+  "5a7da053c029f8c2": ["\"", ["entry"], "\" sets \"", ["option"], "\" twice"],
+  "290a26d80e0967ab": "Panel needs at least two model families (inherit-parent does not count)",
+  "f8bceeaa737110cd": "Role cannot be empty",
+  "19354f87ba033809": "Takes one entry, not a list",
+  "058b1ee7d867a916": [["target"], ": provider \"", ["provider"], "\" is not offered"],
+  "2fb097341b4e9388": [["target"], ": model \"", ["model"], "\" is not offered"],
+  "760e57278df74dd5": [["target"], ": option \"", ["option"], "\" is not offered"],
+  "fcaee1b777cd1903": [["target"], ": ", ["option"], " is not offered"],
+  "8e727d505f93e0a7": "Lists the same target twice",
+  "93c82b3b12b46c3f": ["Panel needs at least two model families, got ", ["families"]],
+  "e1a1dd60c74de6b3": "Select replacement model…",
+  "caac10c4ebf7dbb0": "Keep current (auto)",
+  "11a28ea572daa693": "Model to replace",
+  "55ead6b08d5b5859": [
+    ["model"],
+    " (",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " role"],
+        "other": [["count"], " roles"]
+      }
+    ],
+    ")"
+  ],
+  "1bf7d76fc612c748": "Select model…",
+  "6bb435a250deccde": [
+    "(",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " role"],
+        "other": [["count"], " roles"]
+      }
+    ],
+    ")"
+  ],
+  "e9c0bbf02990fa8f": "Replacement model",
+  "999f23e3d03f1bde": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " change"],
+        "other": [["count"], " changes"]
+      }
+    ]
+  ],
+  "1c53abb41ed92491": "Preset name…",
+  "53c8399aefddae78": "Preset name",
+  "d3097bc9d1671772": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " role"],
+        "other": [["count"], " roles"]
+      }
+    ]
+  ],
+  "a0124c649e80e04f": ["Delete preset ", ["name"]],
+  "bc8d0041455f236d": "Bulk model swap",
+  "5c23e3a5b71fd4c8": "Replace an active model across every matching role and panel seat.",
+  "14f8788dee9cd16f": "No concrete provider/model entries are active in the current roster.",
+  "b7088cd1c566d9c9": "Replace",
+  "6356f6b979ad4532": "With",
+  "19e2bb088fd8b5d5": "Keep current (auto)",
+  "65639918d33bf30e": "Affected roles",
+  "2f74b2786a13cdf0": "No entries would change with this selection.",
+  "93c57eee91b6d0bc": "Apply swap",
+  "696c2d1c76abd77f": [
+    "Presets (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "825dae551b4667a3": "Presets",
+  "94464846fa16e56c": "Saved rosters",
+  "12409f45b5ba8a2a": "Save the current draft in this browser or load a saved preset.",
+  "daa843f474421797": "Save preset",
+  "eb41eecb88d39046": "Use 1–80 characters without slashes, ?, #, or control characters.",
+  "15649cde74f02706": "No saved presets yet.",
+  "e321d312eb7386a8": "Apply",
+  "187fb060af2b1834": "Pending model roster changes",
+  "bc60d7a2c42dcbc7": "Review per-role updates and the unified diff before writing models.md to disk.",
+  "66faa3b8994c3889": "Modified roles",
+  "30898194a6aa7c19": "File diff",
+  "5297ff616ddef09a": "Save to disk",
+  "d0a07663bfff42f8": "Raw entry",
+  "66f2bf7965b0aab6": [["role"], " provider"],
+  "9b5aaf076dc5f160": [["role"], " model"],
+  "1bd5f4d24f231237": [["role"], " raw entry"],
+  "c3fa8c3efc7086b2": "Move seat up",
+  "1a8bb3de7c5480d6": "Move seat down",
+  "e98918f7aa9c5737": "Remove seat",
+  "eeee4571457f6109": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " family"],
+        "other": [["count"], " families"]
+      }
+    ]
+  ],
+  "6738c71f0b0d6516": [["path"], " was not found in the agents project."],
+  "c604de63a26e456e": [["path"], " is too large to edit safely here."],
+  "41073afb09e89a63": [["path"], " is too large to parse safely here."],
+  "292237fa10da1854": "Agents environment",
+  "7bff5dde9e5f3c56": ["Budget: ", ["budget"]],
+  "32bd027b6e003724": ["Session hook: ", ["state"]],
+  "31dce6e797986442": "Reload model roster",
+  "9e89146dbc4a21df": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " role changed"],
+        "other": [["count"], " roles changed"]
+      }
+    ]
+  ],
+  "55c3213789cd2b4f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " role has errors"],
+        "other": [["count"], " roles have errors"]
+      }
+    ]
+  ],
+  "affaa9baf4210546": "Default",
+  "968c5fa21c45cc57": "Raw entry",
+  "bd3f1fe59737949c": "Modified",
+  "c659e319ca6dcbaa": "Add seat",
+  "47f520a1439e03ad": "Model roster",
+  "f9655e389adbb88d": "Bulk swap",
+  "8ba4bf97d7cf7ebf": [
+    "Diff (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "fcbce7a967704a9e": "Diff",
+  "c4bc1af8d76a0aff": "Commit & push",
+  "c77ff0b6c8578715": "Write permission required",
+  "f7b42b15066d76b4": "This connection can view the model roster, but cannot write files to disk.",
+  "ca80d5ab575f1b28": "File is read-only",
+  "eb329470d4f28aa0": "models.md resolves outside the workspace root and cannot be written from T3.",
+  "8bf0cb2e9b6d779a": "Could not save model roster",
+  "0cac0471b4914060": "Could not load model roster",
+  "6c7dabb2826e0f32": "Single-model roles",
+  "3008027c5a0a7fc3": "Each role routes one provider, model, and effort setting for delegated runs.",
+  "aaf8948ac7a3f1e6": "Multi-model panels",
+  "f8e763c4f2a07ec4": "Panels require at least two distinct model families (inherit-parent does not count).",
+  "b55ba983f047c9fd": "Preview diff",
+  "a9a2220a7676e90e": "No environment connected",
+  "f6126f2e7bfa8ed3": "Connect an environment with your agents repository to edit the model roster.",
+  "3b28f6b0f3f7b9ac": "Agents project not found",
+  "b87694275be09b17": [
+    "Add your ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "~/agents"
+    },
+    " repository as a project to edit",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "t3/.config/t3-pstack/models.md"
+    },
+    "."
+  ],
+  "6e800ae8f354e739": "Model roster",
+  "b926ae05450f4e31": "models.md pstack roles panels bulk swap presets agents roster"
 }

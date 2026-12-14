@@ -82,6 +82,10 @@
       "types": "./src/modelSearch.ts",
       "default": "./src/modelSearch.ts"
     },
+    "./model-roster": {
+      "types": "./src/modelRoster.ts",
+      "default": "./src/modelRoster.ts"
+    },
     "./upload-progress": {
       "types": "./src/uploadProgress.ts",
       "default": "./src/uploadProgress.ts"

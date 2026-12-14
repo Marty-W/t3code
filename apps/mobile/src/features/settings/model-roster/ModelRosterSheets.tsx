@@ -1,4 +1,4 @@
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { AppText as Text } from "../../../components/ui/AppText";
@@ -25,7 +25,7 @@ import {
   type RosterOffer,
   type RosterPreset,
   type RosterRow,
-} from "./modelRoster";
+} from "@t3tools/client-runtime/model-roster";
 
 export function ModelRosterPickerSheet(props: {
   readonly title: string;
@@ -35,6 +35,7 @@ export function ModelRosterPickerSheet(props: {
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const bottom = useSheetContentBottomInset();
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<RosterEntry>(props.entry);
@@ -46,7 +47,7 @@ export function ModelRosterPickerSheet(props: {
     draft.kind === "target" ? modelOf(props.offer, draft.provider, draft.model) : null;
   const split =
     draft.kind === "target"
-      ? splitModelOptions(activeModel, draft.options)
+      ? splitModelOptions(activeModel, draft.options, messages)
       : { primary: null, secondary: [] };
   const inheritAliases = INHERIT_ALIASES.filter((alias) => matches(alias));
 
@@ -220,6 +221,7 @@ export function ModelRosterBulkSwapSheet(props: {
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const bottom = useSheetContentBottomInset();
   const activeModels = activeSheetModels(props.rows);
   const [sourceKey, setSourceKey] = useState<string>(activeModels[0]?.key ?? "");
@@ -231,7 +233,7 @@ export function ModelRosterBulkSwapSheet(props: {
   const [effortMode, setEffortMode] = useState<BulkSwapEffortMode>({ kind: "auto" });
   const targetModel =
     target?.kind === "target" ? modelOf(props.offer, target.provider, target.model) : null;
-  const primaryOption = splitModelOptions(targetModel).primary;
+  const primaryOption = splitModelOptions(targetModel, [], messages).primary;
   const changes = target
     ? previewBulkSwap(props.rows, sourceKey, target, effortMode, props.offer)
     : [];

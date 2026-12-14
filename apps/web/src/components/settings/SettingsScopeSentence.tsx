@@ -61,18 +61,25 @@ import {
 } from "./settingsScopeAxis";
 import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
 
-export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
+const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",
   "/settings/appearance",
   "/settings/chat",
   "/settings/diffs",
   "/settings/snap-shot",
   "/settings/connections",
-  // Access picks its environment on the page itself.
-  "/settings/access",
   "/settings/about",
   "/settings/open-source-licenses",
 ]);
+
+const SETTINGS_SELF_SCOPED_PATHS: ReadonlySet<string> = new Set([
+  "/settings/access",
+  "/settings/model-roster",
+]);
+
+export function omitsSettingsScopeSentence(pathname: string): boolean {
+  return SETTINGS_DEVICE_ONLY_PATHS.has(pathname) || SETTINGS_SELF_SCOPED_PATHS.has(pathname);
+}
 
 interface SettingsScopeMenuProps {
   readonly value: SettingsScopeSearch;
@@ -86,7 +93,7 @@ export function SettingsScopeSentence() {
   const scope = useOptionalSettingsScope();
   const pathname = useRenderedSettingsPathname();
   const { environments } = useEnvironments();
-  if (scope === null || SETTINGS_DEVICE_ONLY_PATHS.has(pathname)) return null;
+  if (scope === null || omitsSettingsScopeSentence(pathname)) return null;
   const props: SettingsScopeMenuProps = {
     value: scope.search,
     singleEnvironment: scope.singleEnvironment,

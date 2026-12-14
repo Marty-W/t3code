@@ -4,7 +4,7 @@ import { isAgentsProject } from "@t3tools/client-runtime/skills/authoring";
 import type { EnvironmentId, OrchestrationProjectShell } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { part, plural, useGT, useMessages } from "gt-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -42,6 +42,7 @@ import {
   MODEL_SHEET_RELATIVE_PATH,
   modelOf,
   panelFamilies,
+  parseModelRules,
   roleNote,
   serialiseEntry,
   splitModelOptions,
@@ -52,7 +53,7 @@ import {
   type RosterOffer,
   type RosterPreset,
   type RosterRow,
-} from "./model-roster/modelRoster";
+} from "@t3tools/client-runtime/model-roster";
 import {
   deleteRosterPreset,
   loadRosterPresets,
@@ -80,35 +81,36 @@ export function SettingsModelRosterRouteScreen() {
   const gt = useGT();
   const environments = useWorkspaceEnvironments();
   const { selectedTargets } = useSettingsEnvironmentFilter();
-  const connectedIds = useMemo(
-    () =>
-      selectedTargets.length > 0
-        ? selectedTargets
-            .filter((target) =>
-              environments.some(
-                (env) =>
-                  env.environmentId === target.environmentId && env.connectionState === "connected",
-              ),
-            )
-            .map((target) => target.environmentId)
-        : environments
-            .filter((env) => env.connectionState === "connected")
-            .map((env) => env.environmentId),
-    [selectedTargets, environments],
-  );
+  const connectedIds =
+    selectedTargets.length > 0
+      ? selectedTargets
+          .filter((target) =>
+            environments.some(
+              (env) =>
+                env.environmentId === target.environmentId && env.connectionState === "connected",
+            ),
+          )
+          .map((target) => target.environmentId)
+      : environments
+          .filter((env) => env.connectionState === "connected")
+          .map((env) => env.environmentId);
   const allProjects = useAtomValue(environmentProjects.projectsAtom);
-  const resolvedTarget = useMemo(() => {
-    for (const environmentId of connectedIds) {
-      const project = allProjects.find(
-        (candidate) =>
-          candidate.environmentId === environmentId &&
-          !candidate.archivedAt &&
-          isAgentsProject(candidate),
-      );
-      if (project) return { environmentId, project };
+  let resolvedTarget: {
+    readonly environmentId: EnvironmentId;
+    readonly project: OrchestrationProjectShell;
+  } | null = null;
+  for (const environmentId of connectedIds) {
+    const project = allProjects.find(
+      (candidate) =>
+        candidate.environmentId === environmentId &&
+        !candidate.archivedAt &&
+        isAgentsProject(candidate),
+    );
+    if (project) {
+      resolvedTarget = { environmentId, project };
+      break;
     }
-    return null;
-  }, [connectedIds, allProjects]);
+  }
   const primaryEnvironmentId = resolvedTarget?.environmentId ?? connectedIds[0] ?? null;
   const agentsProject = resolvedTarget?.project ?? null;
   const envLabel =
@@ -165,7 +167,7 @@ function ModelRosterEditor(props: {
   const config = useAtomValue(
     serverEnvironment.configValueAtom(environmentId) ?? EMPTY_CONFIG_ATOM,
   );
-  const offer = useMemo(() => buildRosterOffer(config?.providers ?? []), [config?.providers]);
+  const offer = buildRosterOffer(config?.providers ?? [], messages);
   const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(environmentId));
   const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
   const sheetQuery = useEnvironmentQuery(
@@ -187,36 +189,26 @@ function ModelRosterEditor(props: {
     }),
   );
 
-  const parsedSource = useMemo<{
-    readonly loaded: LoadedRoster | null;
-    readonly parseError: string | null;
-  }>(() => {
-    if (!sheetQuery.data || !rulesQuery.data) return { loaded: null, parseError: null };
-    try {
-      const rules = JSON.parse(rulesQuery.data.contents) as ModelRules;
-      const view = buildRosterView(sheetQuery.data.contents, rules, offer);
+  let loaded: LoadedRoster | null = null;
+  let parseError: string | null = null;
+  if (sheetQuery.data && rulesQuery.data) {
+    const parsedRules = parseModelRules(rulesQuery.data.contents, messages);
+    if (!parsedRules.ok) {
+      parseError = parsedRules.error;
+    } else {
+      const view = buildRosterView(sheetQuery.data.contents, parsedRules.rules, offer);
       const key = `${environmentId}:${project.workspaceRoot}:${sheetQuery.data.contents}:${rulesQuery.data.contents}`;
-      return {
-        loaded: {
-          key,
-          markdown: sheetQuery.data.contents,
-          rules,
-          budget: view.budget,
-          sessionHook: view.sessionHook,
-          rows: view.rows,
-        },
-        parseError: null,
-      };
-    } catch (parseError) {
-      return {
-        loaded: null,
-        parseError: parseError instanceof Error ? parseError.message : String(parseError),
+      loaded = {
+        key,
+        markdown: sheetQuery.data.contents,
+        rules: parsedRules.rules,
+        budget: view.budget,
+        sessionHook: view.sessionHook,
+        rows: view.rows,
       };
     }
-  }, [environmentId, project.workspaceRoot, sheetQuery.data, rulesQuery.data, offer]);
-
-  const loaded = parsedSource.loaded;
-  const error = sheetQuery.error ?? rulesQuery.error ?? parsedSource.parseError;
+  }
+  const error = sheetQuery.error ?? rulesQuery.error ?? parseError;
   const [draftState, setDraftState] = useState<{
     readonly key: string;
     readonly rows: readonly RosterRow[];
@@ -256,24 +248,19 @@ function ModelRosterEditor(props: {
     };
   }, []);
 
-  const diffs = useMemo(() => buildRosterDiff(rows, offer), [rows, offer]);
-  const problemsByRole = useMemo(() => {
-    const map = new Map<string, readonly string[]>();
-    for (const row of rows) {
-      const problems = validateRow(row, row.entries, offer);
-      if (problems.length > 0) map.set(row.role, problems);
-    }
-    return map;
-  }, [rows, offer]);
+  const diffs = buildRosterDiff(rows, offer);
+  const problemsByRole = new Map<string, readonly string[]>();
+  for (const row of rows) {
+    const problems = validateRow(row, row.entries, offer, messages);
+    if (problems.length > 0) problemsByRole.set(row.role, problems);
+  }
   const hasProblems = problemsByRole.size > 0;
-  const gitHasUncommittedSheet = useMemo(() => {
-    const working = diffPreview.data?.sources.find((entry) => entry.kind === "working-tree");
-    return (working?.files ?? []).some(
-      (file) =>
-        file.path === MODEL_SHEET_RELATIVE_PATH ||
-        file.path.endsWith(`/${MODEL_SHEET_RELATIVE_PATH}`),
-    );
-  }, [diffPreview.data]);
+  const working = diffPreview.data?.sources.find((entry) => entry.kind === "working-tree");
+  const gitHasUncommittedSheet = (working?.files ?? []).some(
+    (file) =>
+      file.path === MODEL_SHEET_RELATIVE_PATH ||
+      file.path.endsWith(`/${MODEL_SHEET_RELATIVE_PATH}`),
+  );
 
   function updateRowEntries(
     role: string,
@@ -565,9 +552,10 @@ function RosterRoleCard(props: {
   readonly onRemoveSeat: (index: number) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { row, offer, problems } = props;
   const families = row.panel ? panelFamilies(row.entries, offer) : [];
-  const note = roleNote(row);
+  const note = roleNote(row, messages);
 
   return (
     <View className="gap-2.5 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
@@ -599,7 +587,9 @@ function RosterRoleCard(props: {
           const model =
             entry.kind === "target" ? modelOf(offer, entry.provider, entry.model) : null;
           const primary =
-            entry.kind === "target" ? splitModelOptions(model, entry.options).primary : null;
+            entry.kind === "target"
+              ? splitModelOptions(model, entry.options, messages).primary
+              : null;
           return (
             <View key={seatKey} className="gap-1.5 rounded-xl bg-subtle p-2.5">
               <View className="flex-row items-center gap-1">

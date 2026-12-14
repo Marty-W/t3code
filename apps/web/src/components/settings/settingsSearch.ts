@@ -28,6 +28,7 @@ export type SettingsPath =
   | "/settings/keybindings"
   | "/settings/snap-shot"
   | "/settings/providers"
+  | "/settings/model-roster"
   | "/settings/tools"
   | "/settings/threads"
   | "/settings/browser"
@@ -110,6 +111,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
+  "/settings/model-roster": msg("Model roster"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
@@ -159,6 +161,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
+      "/settings/model-roster",
       "/settings/tools",
       "/settings/threads",
       "/settings/browser",
@@ -1228,6 +1231,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "model-roster",
+    title: msg("Model roster"),
+    to: "/settings/model-roster",
+    searchTerms: [msg("models.md pstack roles panels bulk swap presets agents roster")],
+  },
+  {
     id: "usage-providers",
     title: msg("Usage providers"),
     to: "/settings/providers",
@@ -1711,6 +1720,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/snap-shot": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
+  "/settings/model-roster": null,
   "/settings/threads": null,
   "/settings/browser": null,
   "/settings/devices": null,
