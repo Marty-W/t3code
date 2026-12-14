@@ -198,7 +198,13 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
             className="flex-row items-center gap-2"
             style={{ height, paddingStart: 12, paddingEnd: filterMenu ? ACTION_END_INSET : 12 }}
           >
-            <View className="min-w-0 flex-1 flex-row items-center">
+            <View
+              className={
+                search
+                  ? "min-w-0 shrink flex-row items-center"
+                  : "min-w-0 flex-1 flex-row items-center"
+              }
+            >
               {props.titleContent ?? (
                 <AppText
                   textRole="headline"

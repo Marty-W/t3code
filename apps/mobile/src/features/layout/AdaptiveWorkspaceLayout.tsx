@@ -55,6 +55,7 @@ import {
   constrainAuxiliaryPaneWidth,
   constrainPrimarySidebarWidth,
   INSPECTOR_MIN_MAIN_WIDTH,
+  SPLIT_SIDEBAR_RESIZE_MIN_WIDTH,
   deriveFileInspectorPaneLayout,
   alignListPaneToHinge,
   deriveLayout,
@@ -390,9 +391,9 @@ function AdaptiveWorkspaceLayoutContent(
   const width = viewportWidth - navigationRailWidth;
   const contentEndGap = Platform.OS === "android" && baseLayout.usesSplitView ? 4 : 0;
   const sidebarMinWidth =
-    floatingTabsEnabled && width - floatingTabs.row >= INSPECTOR_MIN_MAIN_WIDTH
-      ? floatingTabs.row
-      : 280;
+    floatingTabsEnabled && width - floatingTabs.minRow >= INSPECTOR_MIN_MAIN_WIDTH
+      ? Math.max(SPLIT_SIDEBAR_RESIZE_MIN_WIDTH, floatingTabs.minRow)
+      : SPLIT_SIDEBAR_RESIZE_MIN_WIDTH;
   const openInspectorWidth =
     !workspacePage && inspectorActive && fileInspectorPreferredVisible
       ? (deriveFileInspectorPaneLayout({

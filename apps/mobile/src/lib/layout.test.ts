@@ -105,7 +105,8 @@ describe("deriveWorkspacePaneLayout", () => {
 
 describe("constrainPrimarySidebarWidth", () => {
   it.each([
-    { preferredWidth: 200, viewportWidth: 900, leadingWidth: 0, minWidth: 0, expected: 280 },
+    { preferredWidth: 200, viewportWidth: 900, leadingWidth: 0, minWidth: 0, expected: 220 },
+    { preferredWidth: 230, viewportWidth: 900, leadingWidth: 0, minWidth: 220, expected: 230 },
     { preferredWidth: 300, viewportWidth: 900, leadingWidth: 0, minWidth: 400, expected: 400 },
     { preferredWidth: 350.8, viewportWidth: 900, leadingWidth: 0, minWidth: 280, expected: 351 },
     { preferredWidth: 800, viewportWidth: 980, leadingWidth: 80, minWidth: 280, expected: 504 },

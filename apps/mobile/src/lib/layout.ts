@@ -11,6 +11,7 @@ const EXPANDED_LAYOUT_MIN_WIDTH = 720;
 const SPLIT_LAYOUT_MIN_HEIGHT = 600;
 
 const SPLIT_SIDEBAR_MIN_WIDTH = 280;
+export const SPLIT_SIDEBAR_RESIZE_MIN_WIDTH = 220;
 const SPLIT_SIDEBAR_DEFAULT_MAX_WIDTH = 380;
 
 export const CHAT_CONTENT_MAX_WIDTH = 960;
@@ -172,7 +173,7 @@ export function constrainPrimarySidebarWidth(input: {
   readonly minWidth: number;
 }): number {
   const available = input.viewportWidth - input.leadingWidth;
-  const minWidth = Math.max(SPLIT_SIDEBAR_MIN_WIDTH, input.minWidth);
+  const minWidth = Math.max(SPLIT_SIDEBAR_RESIZE_MIN_WIDTH, input.minWidth);
   const maxWidth = Math.max(
     minWidth,
     Math.min(Math.round(available * 0.56), available - INSPECTOR_MIN_MAIN_WIDTH),

@@ -256,7 +256,7 @@ it("Back from the Pulls tab returns to Threads instead of leaving the app", asyn
   expect(opened).toEqual(["threads"]);
 });
 
-it.each([300, 480])(
+it.each([220, 300, 480])(
   "aligns floating compose with the tabs in a %idp pane without doubling bottom clearance",
   async (paneWidth) => {
     using _actEnvironment = setup(true, true, selected("usage"));

@@ -28,11 +28,13 @@ export function floatingTabsMetrics(
       ? fabSize
       : Math.max(48, Math.min(fabSize, (paneWidth - spacing) / (count + 1)));
   const beside = spacing + height;
+  const minBeside = spacing + 48;
   const room = paneWidth === undefined ? count * 60 * unit : paneWidth - beside;
   return {
     // Reserve the compose slot even while its button is hidden.
     pill: Math.max(0, room),
     height,
     row: beside + count * 60 * unit,
+    minRow: minBeside + count * 32 * unit,
   };
 }

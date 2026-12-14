@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -257,7 +259,10 @@ class T3WorkspaceNavigationView(
           ) {
             Box(
               modifier = Modifier
-                .size(width = (42 * textScale).dp, height = (36 * textScale).dp)
+                .padding(horizontal = 2.dp)
+                .widthIn(max = (42 * textScale).dp)
+                .fillMaxWidth()
+                .height((36 * textScale).dp)
                 .background(if (selected) Color(indicatorColor) else Color.Transparent, CircleShape),
               contentAlignment = Alignment.Center,
             ) {
