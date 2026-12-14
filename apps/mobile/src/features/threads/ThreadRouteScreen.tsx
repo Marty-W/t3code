@@ -1044,6 +1044,14 @@ function ThreadRouteContent(
             ? selectedThreadDetail.thread.toolOverrides
             : thread.source.toolOverrides
         }
+        turnItems={
+          selectedThreadDetail
+            ? [
+                ...selectedThreadDetail.visibleTurnItems.map((entry) => entry.item),
+                ...selectedThreadDetail.turnItems,
+              ]
+            : undefined
+        }
         canOperate={canOperateThread}
         onOpenFullReader={(skill) =>
           navigation.dispatch(

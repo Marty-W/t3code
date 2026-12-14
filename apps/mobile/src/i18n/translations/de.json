@@ -13646,7 +13646,14 @@
   "3399ff8d8652ca56": "Die Threads bleiben in ihren aktuellen Listen.",
   "4ae50f4e814f3569": "Hält zusammengehörige Threads eines Rechners in der Thread-Liste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Schalte es für jeden Rechner ein. Drücke lange auf einen Thread, um ihn einer Gruppe hinzuzufügen, oder auf die Überschrift einer Gruppe, um sie umzubenennen oder aufzulösen.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " Thread"], "other": [["shown"], " Threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " Thread"],
+        "other": [["shown"], " Threads"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14324,5 +14331,11 @@
   "ec102685f1317d7e": "Alle Skills",
   "ee54707d4ee8fce1": "Vollansicht öffnen",
   "4e40f61219151c01": "Diesen Abschnitt im Eingabefeld zitieren",
-  "83a67d661b2dc361": "Skill ins Eingabefeld einfügen"
+  "83a67d661b2dc361": "Skill ins Eingabefeld einfügen",
+  "Full text": "Volltext",
+  "Section text": "Abschnittstext",
+  "This file has full-text edits queued.": "Für diese Datei sind Volltext-Änderungen vorgemerkt.",
+  "Open Full text": "Volltext öffnen",
+  "Invoked in this thread": "In diesem Thread aufgerufen",
+  "No skills invoked in this thread yet.": "In diesem Thread wurden noch keine Skills aufgerufen."
 }

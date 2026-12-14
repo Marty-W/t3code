@@ -45,6 +45,7 @@ import { useAndroidWorkspaceBack } from "../layout/workspace/useAndroidWorkspace
 import { useOpenLinkedThread } from "../threads/useOpenLinkedThread";
 import { SkillCitationSheet } from "./SkillCitationSheet";
 import { SkillDiffSheet } from "./SkillDiffSheet";
+import { SkillFullTextPane } from "./SkillFullTextPane";
 import { SkillBadges } from "./SkillListRow";
 import { SkillReviewFooter } from "./SkillReviewFooter";
 import { SkillTweakPane } from "./SkillTweakPane";
@@ -116,7 +117,7 @@ function SkillReader({
     initialFilePath: initialFile,
   });
   const [citation, setCitation] = useState<SkillCitationDraft | null>(null);
-  const [mode, setMode] = useState<"read" | "tweak">("read");
+  const [mode, setMode] = useState<"read" | "tweak" | "fulltext">("read");
   const queueKey = skillParamsKey({ environmentId, skillId: skill?.id ?? skillId });
   const queue = useAtomValue(skillReviewQueueAtom(queueKey));
   const editProject = skill ? pickSkillEditProject(skill, catalog.projects) : null;
@@ -336,7 +337,7 @@ function SkillReader({
                 </ScrollView>
               ) : null}
               {workspace && state.status === "ready" ? (
-                <SegmentedControl<"read" | "tweak">
+                <SegmentedControl<"read" | "tweak" | "fulltext">
                   className="mx-4"
                   role="tab"
                   selected={mode}
@@ -344,6 +345,7 @@ function SkillReader({
                   options={[
                     { value: "read", label: gt({ context: "verb, read a skill" })`Read` },
                     { value: "tweak", label: gt({ context: "verb, adjust a skill" })`Tweak` },
+                    { value: "fulltext", label: gt`Full text` },
                   ]}
                 />
               ) : null}
@@ -364,6 +366,17 @@ function SkillReader({
                   currentTotalAutoBytes={catalog.summary.totalAutoDescBytes}
                   activeFilePath={state.activeFilePath}
                   activeBody={state.body}
+                  truncated={state.truncated}
+                  onOpenFullText={() => setMode("fulltext")}
+                />
+              ) : mode === "fulltext" ? (
+                <SkillFullTextPane
+                  queueKey={queueKey}
+                  queue={queue}
+                  skillMdPath={workspace.skillMdPath}
+                  activeFilePath={state.activeFilePath}
+                  originalContents={state.contents}
+                  truncated={state.truncated}
                 />
               ) : (
                 <FileMarkdownPreview

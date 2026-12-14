@@ -3,15 +3,19 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { skillParamsKey } from "./skillParams";
 import {
   buildSkillIterationPrompt,
+  buildSkillTextDiff,
   collectEffectiveSkillQueue,
+  composeSkillFileDraft,
   computeSkillTriggerDelta,
   parseSkillMarkdownSections,
   removeSkillQueuedNote,
+  skillFulltextNoteId,
   upsertSkillQueuedNote,
 } from "./skillTweak";
 import {
   clearSkillReviewQueue,
   removeSkillReviewNote,
+  setSkillFulltextDraft,
   setSkillTriggerDraft,
   skillReviewQueueAtom,
   upsertSkillReviewNote,
@@ -221,5 +225,82 @@ it("shares edits by skill within an environment and clears only the launched que
   } finally {
     clearSkillReviewQueue(key);
     clearSkillReviewQueue(other);
+  }
+});
+
+it("diffs full-text section and file edits, composes section drafts into full text, and folds edits cleanly", () => {
+  const contents = [
+    "---",
+    "name: review",
+    "description: Inspect code",
+    "---",
+    "",
+    "# Review",
+    "",
+    "## Rules",
+    "Keep diffs small.",
+    "",
+    "## Output",
+    "List bugs first.",
+  ].join("\n");
+  const sectionDiff = buildSkillTextDiff(
+    skillMdPath,
+    "Keep diffs small.",
+    "Keep diffs tiny and focused.",
+  );
+  expect(sectionDiff).toContain("-Keep diffs small.");
+  expect(sectionDiff).toContain("+Keep diffs tiny and focused.");
+  expect(buildSkillTextDiff(skillMdPath, "Same\r\n", "Same\n")).toBeNull();
+
+  const sectionEdit: SkillQueuedNote = {
+    id: `section:${skillMdPath}:section-0`,
+    source: "section-tweak",
+    file: skillMdPath,
+    heading: "Rules",
+    lineNumber: 4,
+    editedText: "Keep diffs tiny and focused.",
+    note: sectionDiff!,
+  };
+  const composed = composeSkillFileDraft({
+    contents,
+    filePath: skillMdPath,
+    notes: [sectionEdit],
+  });
+  expect(composed).toContain("description: Inspect code");
+  expect(composed).toContain("Keep diffs tiny and focused.");
+  expect(composed).toContain("List bugs first.");
+
+  const fullDiff = buildSkillTextDiff(skillMdPath, contents, `${composed}\nInclude repros.`);
+  const fullNote: SkillQueuedNote = {
+    id: skillFulltextNoteId(skillMdPath),
+    source: "fulltext-edit",
+    file: skillMdPath,
+    editedText: `${composed}\nInclude repros.`,
+    note: fullDiff!,
+  };
+  const prompt = buildSkillIterationPrompt({
+    skill: { name: "review", origin: "core", rawPath: "/agents/skills/review/SKILL.md" },
+    skillMdPath,
+    notes: [sectionEdit, fullNote],
+  });
+  expect(prompt).toContain("## Section tweaks");
+  expect(prompt).toContain("```diff");
+  expect(prompt).toContain("## Full-text edits");
+  expect(prompt).toContain("+Include repros.");
+
+  const key = skillParamsKey({ environmentId: "home", skillId: "fulltext-test" });
+  try {
+    setSkillTriggerDraft(key, draft);
+    upsertSkillReviewNote(key, sectionEdit);
+    upsertSkillReviewNote(key, annotation);
+    setSkillFulltextDraft(key, skillMdPath, fullNote, false);
+    const afterBodyEdit = appAtomRegistry.get(skillReviewQueueAtom(key));
+    expect(afterBodyEdit.triggerDraft).toEqual(draft);
+    expect(afterBodyEdit.notes.map((item) => item.source)).toEqual(["annotation", "fulltext-edit"]);
+
+    setSkillFulltextDraft(key, skillMdPath, fullNote, true);
+    expect(appAtomRegistry.get(skillReviewQueueAtom(key)).triggerDraft).toBeNull();
+  } finally {
+    clearSkillReviewQueue(key);
   }
 });

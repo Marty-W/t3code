@@ -47,8 +47,18 @@ export function utf8ByteLength(value: string) {
   return bytes;
 }
 
+const FRONTMATTER_PATTERN = /^\uFEFF?---[ \t]*\r?\n((?:.*\r?\n)*?)---[ \t]*(?:\r?\n|$)/;
+
+export function splitSkillFrontmatterRaw(markdown: string) {
+  const block = FRONTMATTER_PATTERN.exec(markdown);
+  return {
+    rawFrontmatter: block ? block[0] : "",
+    rawBody: block ? markdown.slice(block[0].length) : markdown,
+  };
+}
+
 export function parseSkillFrontmatter(markdown: string): ParsedSkillFrontmatter {
-  const block = /^\uFEFF?---[ \t]*\r?\n((?:.*\r?\n)*?)---[ \t]*(?:\r?\n|$)/.exec(markdown);
+  const block = FRONTMATTER_PATTERN.exec(markdown);
   const fields = block
     ? Option.getOrUndefined(decodeHeader(quoteColonPlainScalars(block[1] ?? "")))
     : undefined;

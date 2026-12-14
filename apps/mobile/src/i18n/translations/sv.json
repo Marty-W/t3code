@@ -13482,7 +13482,14 @@
   "3399ff8d8652ca56": "Trådarna stannar i sina nuvarande listor.",
   "4ae50f4e814f3569": "Håll en dators relaterade trådar samlade i trådlistan, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. Tryck länge på en tråd för att lägga till den i en grupp, eller på en grupps rubrik för att byta namn på den eller dela upp den.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " tråd"], "other": [["shown"], " trådar"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " tråd"],
+        "other": [["shown"], " trådar"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14144,5 +14151,11 @@
   "ec102685f1317d7e": "Alla färdigheter",
   "ee54707d4ee8fce1": "Öppna hela läsaren",
   "4e40f61219151c01": "Citera det här avsnittet i meddelandet",
-  "83a67d661b2dc361": "Infoga färdighet i meddelandet"
+  "83a67d661b2dc361": "Infoga färdighet i meddelandet",
+  "Full text": "Full text",
+  "Section text": "Section text",
+  "This file has full-text edits queued.": "This file has full-text edits queued.",
+  "Open Full text": "Open Full text",
+  "Invoked in this thread": "Invoked in this thread",
+  "No skills invoked in this thread yet.": "No skills invoked in this thread yet."
 }

@@ -34,6 +34,27 @@ export function upsertSkillReviewNote(key: string, note: SkillQueuedNote) {
   updateQueue(key, (queue) => ({ ...queue, notes: upsertSkillQueuedNote(queue.notes, note) }));
 }
 
+export function setSkillFulltextDraft(
+  key: string,
+  file: string,
+  note: SkillQueuedNote | null,
+  clearTrigger = false,
+) {
+  updateQueue(key, (queue) => {
+    const remaining = queue.notes.filter(
+      (item) =>
+        !(
+          item.file === file &&
+          (item.source === "section-tweak" || item.source === "fulltext-edit")
+        ),
+    );
+    return {
+      triggerDraft: clearTrigger ? null : queue.triggerDraft,
+      notes: note ? upsertSkillQueuedNote(remaining, note) : remaining,
+    };
+  });
+}
+
 export function removeSkillReviewNote(key: string, noteId: string) {
   updateQueue(key, (queue) => ({ ...queue, notes: removeSkillQueuedNote(queue.notes, noteId) }));
 }

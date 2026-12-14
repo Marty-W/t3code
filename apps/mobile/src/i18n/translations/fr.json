@@ -13650,7 +13650,14 @@
   "3399ff8d8652ca56": "Les fils restent dans leurs listes actuelles.",
   "4ae50f4e814f3569": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Appuyez longuement sur un fil pour l'ajouter à un groupe, ou sur l'en-tête d'un groupe pour le renommer ou le dégrouper.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " fil"], "other": [["shown"], " fils"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " fil"],
+        "other": [["shown"], " fils"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14325,5 +14332,11 @@
   "ec102685f1317d7e": "Tous les skills",
   "ee54707d4ee8fce1": "Ouvrir le lecteur complet",
   "4e40f61219151c01": "Citer cette section dans le message",
-  "83a67d661b2dc361": "Insérer le skill dans le message"
+  "83a67d661b2dc361": "Insérer le skill dans le message",
+  "Full text": "Texte intégral",
+  "Section text": "Texte de la section",
+  "This file has full-text edits queued.": "Des modifications du texte intégral sont en attente pour ce fichier.",
+  "Open Full text": "Ouvrir le texte intégral",
+  "Invoked in this thread": "Invoquées dans ce fil",
+  "No skills invoked in this thread yet.": "Aucune skill invoquée dans ce fil pour le moment."
 }

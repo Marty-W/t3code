@@ -4,20 +4,25 @@ import { Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
-import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { formatSkillBytes } from "./skillsListState";
 import {
+  buildSkillTextDiff,
   computeSkillTriggerDelta,
   parseSkillMarkdownSections,
   SKILL_OVERVIEW_HEADING,
+  skillFulltextNoteId,
   type SkillMarkdownSection,
   type SkillReviewQueueState,
   type SkillTriggerDraft,
 } from "./skillTweak";
-import { setSkillTriggerDraft, upsertSkillReviewNote } from "./skillTweakStore";
+import {
+  removeSkillReviewNote,
+  setSkillTriggerDraft,
+  upsertSkillReviewNote,
+} from "./skillTweakStore";
 
 export function SkillTweakPane(props: {
   readonly queueKey: string;
@@ -28,14 +33,19 @@ export function SkillTweakPane(props: {
   readonly currentTotalAutoBytes: number;
   readonly activeFilePath: string;
   readonly activeBody: string;
+  readonly truncated?: boolean;
+  readonly onOpenFullText?: () => void;
 }) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
-  const { queueKey, queue, originalDescription, originalInvoke, activeFilePath } = props;
+  const { queueKey, queue, originalDescription, originalInvoke, activeFilePath, truncated } = props;
   const draft = queue.triggerDraft ?? { description: originalDescription, invoke: originalInvoke };
   const delta = computeSkillTriggerDelta({ ...props, draft });
   const signedDelta = `${delta.byteDelta > 0 ? "+" : ""}${delta.byteDelta} B`;
   const sections = parseSkillMarkdownSections(props.activeBody);
+  const fulltextNote = queue.notes.find(
+    (item) => item.id === skillFulltextNoteId(activeFilePath) && item.source === "fulltext-edit",
+  );
 
   function updateTrigger(next: SkillTriggerDraft) {
     const unchanged = next.description === originalDescription && next.invoke === originalInvoke;
@@ -60,6 +70,8 @@ export function SkillTweakPane(props: {
           accessibilityLabel={gt`Skill description`}
           placeholder={gt`Skill description`}
           multiline
+          scrollEnabled={false}
+          textAlignVertical="top"
           value={draft.description}
           onChangeText={(description) => updateTrigger({ ...draft, description })}
           className="min-h-20 rounded-xl bg-subtle px-3 py-2 text-base text-foreground placeholder:text-foreground-muted"
@@ -77,24 +89,49 @@ export function SkillTweakPane(props: {
           {gt`Auto: ${{ bytes: formatSkillBytes(delta.draftAutoBytes) }} (${{ delta: signedDelta }}) · Projected total: ${{ total: formatSkillBytes(delta.projectedTotalAutoBytes) }}`}
         </Text>
       </View>
+      {fulltextNote ? (
+        <View className="gap-2 rounded-2xl bg-grouped-card p-4">
+          <Text className="text-sm text-foreground-muted">
+            {gt`This file has full-text edits queued.`}
+          </Text>
+          <View className="flex-row flex-wrap gap-2">
+            {props.onOpenFullText ? (
+              <Chip label={gt`Open Full text`} onPress={props.onOpenFullText} />
+            ) : null}
+            <Chip
+              label={gt`Reset`}
+              onPress={() => removeSkillReviewNote(queueKey, fulltextNote.id)}
+            />
+          </View>
+        </View>
+      ) : null}
       {sections.map((section) => {
         const id = `section:${activeFilePath}:${section.id}`;
-        const note = queue.notes.find((item) => item.id === id)?.note;
+        const existing = queue.notes.find((item) => item.id === id);
         return (
           <SectionCard
             key={id}
             section={section}
-            note={note}
-            onSave={(text) =>
+            editedText={existing?.editedText}
+            defaultExpanded={sections.length === 1 || existing !== undefined}
+            editable={!truncated && !fulltextNote}
+            onChange={(nextText) => {
+              const diff = buildSkillTextDiff(activeFilePath, section.body, nextText);
+              if (!diff) {
+                removeSkillReviewNote(queueKey, id);
+                return;
+              }
               upsertSkillReviewNote(queueKey, {
                 id,
                 source: "section-tweak",
                 file: activeFilePath,
                 heading: section.heading,
                 lineNumber: section.lineNumber,
-                note: text,
-              })
-            }
+                editedText: nextText,
+                note: diff,
+              });
+            }}
+            onReset={() => removeSkillReviewNote(queueKey, id)}
           />
         );
       })}
@@ -104,75 +141,62 @@ export function SkillTweakPane(props: {
 
 function SectionCard(props: {
   readonly section: SkillMarkdownSection;
-  readonly note: string | undefined;
-  readonly onSave: (note: string) => void;
+  readonly editedText: string | undefined;
+  readonly defaultExpanded: boolean;
+  readonly editable: boolean;
+  readonly onChange: (text: string) => void;
+  readonly onReset: () => void;
 }) {
   const gt = useGT();
-  const { section, note } = props;
-  const [expanded, setExpanded] = useState(false);
-  const [edit, setEdit] = useState<string | null>(null);
+  const { section, editedText, editable } = props;
+  const [expanded, setExpanded] = useState(props.defaultExpanded);
+  const changed = editedText !== undefined;
+  const value = editedText ?? section.body;
   const heading =
     section.id === "overview" && section.heading === SKILL_OVERVIEW_HEADING
       ? gt`Overview`
       : section.heading;
 
-  function save(text: string) {
-    props.onSave(text);
-    setEdit(null);
-  }
-
   return (
     <View className="gap-2 rounded-2xl bg-grouped-card px-4 pb-4 pt-2">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        className="min-h-11 flex-row items-center gap-2 active:opacity-70"
-        onPress={() => setExpanded(!expanded)}
-      >
-        <SymbolView
-          name={expanded ? "chevron.down" : "chevron.right"}
-          size={14}
-          tintColorClassName="accent-icon-muted"
-        />
-        <Text className="flex-1 text-base font-t3-medium text-foreground">{heading}</Text>
-      </Pressable>
-      {expanded && section.body ? (
-        <Text className="text-sm leading-5 text-foreground-muted">{section.body}</Text>
-      ) : null}
-      {edit === null ? (
-        <>
-          {note ? <Text className="text-foreground">{note}</Text> : null}
-          <View className="self-start">
-            <Chip
-              label={note ? gt`Edit tweak` : gt`Tweak section`}
-              icon={note ? "square.and.pencil" : "plus"}
-              onPress={() => setEdit(note ?? "")}
-            />
-          </View>
-        </>
-      ) : (
-        <>
-          <TextInput
-            autoFocus
-            multiline
-            value={edit}
-            onChangeText={setEdit}
-            accessibilityLabel={gt`Tweak section`}
-            placeholder={gt`What should change here?`}
-            className="min-h-16 rounded-xl bg-subtle px-3 py-2 text-base text-foreground placeholder:text-foreground-muted"
+      <View className="flex-row items-center gap-2">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          className="min-h-11 flex-1 flex-row items-center gap-2 active:opacity-70"
+          onPress={() => setExpanded(!expanded)}
+        >
+          <SymbolView
+            name={expanded ? "chevron.down" : "chevron.right"}
+            size={14}
+            tintColorClassName="accent-icon-muted"
           />
-          <View className="flex-row flex-wrap items-center gap-2">
-            <Button
-              size="compact"
-              tone="primary"
-              label={gt`Save`}
-              disabled={!edit.trim()}
-              onPress={() => save(edit)}
-            />
-            <Chip label={gt`Cancel`} onPress={() => setEdit(null)} />
-            {note ? <Chip icon="trash" label={gt`Remove`} onPress={() => save("")} /> : null}
-          </View>
-        </>
+          <Text className="flex-1 text-base font-t3-medium text-foreground">{heading}</Text>
+        </Pressable>
+        {changed ? <Chip label={gt`Reset`} onPress={props.onReset} /> : null}
+      </View>
+      {expanded ? (
+        <TextInput
+          multiline
+          scrollEnabled={false}
+          editable={editable}
+          textAlignVertical="top"
+          value={value}
+          onChangeText={props.onChange}
+          accessibilityLabel={heading}
+          placeholder={gt`Section text`}
+          className="min-h-24 rounded-xl bg-subtle px-3 py-2 font-mono text-sm leading-5 text-foreground placeholder:text-foreground-muted"
+        />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          className="active:opacity-70"
+          onPress={() => setExpanded(true)}
+        >
+          <Text className="text-sm leading-5 text-foreground-muted" numberOfLines={3}>
+            {value}
+          </Text>
+        </Pressable>
       )}
     </View>
   );

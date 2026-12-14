@@ -82,11 +82,23 @@ export function SkillReviewFooter(props: {
                     ) : (
                       <>
                         <Text numberOfLines={3} className="font-t3-medium text-foreground">
-                          {item.id.endsWith(":overview") && item.heading === SKILL_OVERVIEW_HEADING
-                            ? gt`Overview`
-                            : (item.heading ?? item.quote)}
+                          {item.source === "fulltext-edit"
+                            ? gt`Full text`
+                            : item.id.endsWith(":overview") &&
+                                item.heading === SKILL_OVERVIEW_HEADING
+                              ? gt`Overview`
+                              : (item.heading ?? item.quote)}
                         </Text>
-                        <Text className="text-foreground">{item.note}</Text>
+                        <Text
+                          numberOfLines={item.editedText !== undefined ? 6 : undefined}
+                          className={
+                            item.editedText !== undefined
+                              ? "font-mono text-xs text-foreground-muted"
+                              : "text-foreground"
+                          }
+                        >
+                          {item.note}
+                        </Text>
                       </>
                     )}
                   </View>

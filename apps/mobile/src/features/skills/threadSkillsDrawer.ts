@@ -1,3 +1,4 @@
+import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/models";
 import type {
   AgentToolsSkill,
   ProjectId,
@@ -18,6 +19,94 @@ import type { SkillCatalogItem, SkillCatalogProvider } from "./skillTypes";
 export interface PendingSkillOverride {
   readonly skillName: string;
   readonly value: boolean | null;
+}
+
+export interface InvokedThreadSkills {
+  readonly names: ReadonlySet<string>;
+  readonly paths: ReadonlySet<string>;
+}
+
+const READ_TOOL_NAMES = new Set([
+  "read",
+  "read_file",
+  "view_file",
+  "file_read",
+  "readfile",
+  "viewfile",
+]);
+
+function readInputString(input: unknown, keys: readonly string[]): string | null {
+  if (!input || typeof input !== "object") return null;
+  const record = input as Record<string, unknown>;
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return null;
+}
+
+function recordInvokedSkillName(names: Set<string>, rawName: string) {
+  const trimmed = rawName.trim();
+  if (!trimmed || trimmed.startsWith("$") || trimmed.includes("*") || trimmed.includes("%")) return;
+  const lower = trimmed.toLowerCase();
+  names.add(lower);
+  const canonical = canonicalSkillName(trimmed, "t3-pstack").toLowerCase();
+  if (canonical) names.add(canonical);
+}
+
+function recordSkillPath(names: Set<string>, paths: Set<string>, rawPath: string) {
+  const normalized = rawPath.replaceAll("\\", "/").trim();
+  const match = /(?:^|[/\\])([^/\\]+)[/\\]SKILL\.md$/i.exec(normalized);
+  if (!match?.[1]) return;
+  recordInvokedSkillName(names, match[1]);
+  paths.add(normalizeProjectPathForComparison(normalized));
+}
+
+export function extractInvokedThreadSkills(
+  turnItems: readonly ThreadStructureTurnItem[],
+): InvokedThreadSkills {
+  const names = new Set<string>();
+  const paths = new Set<string>();
+  for (const item of turnItems) {
+    if (item.type === "dynamic_tool") {
+      const toolName = item.toolName?.trim().toLowerCase() ?? "";
+      if (toolName === "skill") {
+        const skillName = readInputString(item.input, ["skill", "name", "skillName"]);
+        if (skillName) recordInvokedSkillName(names, skillName);
+        continue;
+      }
+      if (READ_TOOL_NAMES.has(toolName)) {
+        const path = readInputString(item.input, [
+          "Path",
+          "path",
+          "file_path",
+          "filePath",
+          "AbsolutePath",
+          "absolute_path",
+        ]);
+        if (path) recordSkillPath(names, paths, path);
+      }
+      continue;
+    }
+    if (item.type === "command_execution") {
+      for (const match of item.input.matchAll(
+        /(?:^|[\s"'`=:(])((?:[^\s"'`=;()]*[/\\])?([^/\\\s"'`=;()]+)[/\\]SKILL\.md)(?=$|[\s"'`;)&|])/gi,
+      )) {
+        if (match[1]) recordSkillPath(names, paths, match[1]);
+      }
+      continue;
+    }
+    if (item.type === "user_message") {
+      const slash = /^[ \t]*\/([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?=\s|$)/.exec(item.text);
+      if (slash?.[1]) recordInvokedSkillName(names, slash[1]);
+      for (const match of item.text.matchAll(
+        /(?:^|[\s([{"'])\$([a-zA-Z0-9][a-zA-Z0-9:_-]*)(?=$|[\s.,!?;:)\]}"'])/g,
+      )) {
+        if (match[1]) recordInvokedSkillName(names, match[1]);
+      }
+    }
+  }
+  return { names, paths };
 }
 
 export function providerEnforcesSkillOverrides(driverKind: ProviderDriverKind | null | undefined) {
@@ -84,6 +173,23 @@ function matchesSkillNameSet(
   return false;
 }
 
+function matchesInvokedPath(item: SkillCatalogItem, invokedPaths: ReadonlySet<string>) {
+  if (invokedPaths.size === 0) return false;
+  const candidates = [
+    item.rawPath,
+    item.workspace ? `${item.workspace.cwd}/${item.workspace.skillMdPath}` : null,
+  ];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const normalized = normalizeProjectPathForComparison(candidate);
+    if (invokedPaths.has(normalized)) return true;
+    for (const invoked of invokedPaths) {
+      if (normalized.endsWith(`/${invoked}`) || invoked.endsWith(`/${normalized}`)) return true;
+    }
+  }
+  return false;
+}
+
 export function orderThreadDrawerSkills(input: {
   readonly items: readonly SkillCatalogItem[];
   readonly providerId: ProviderInstanceId | null;
@@ -91,14 +197,48 @@ export function orderThreadDrawerSkills(input: {
   readonly threadCwd: string | null;
   readonly toolSkillNames?: ReadonlySet<string>;
   readonly disabledSkillNames?: ReadonlySet<string>;
+  readonly invokedSkills?: InvokedThreadSkills;
   readonly query: string;
 }): { readonly active: readonly SkillCatalogItem[]; readonly other: readonly SkillCatalogItem[] } {
-  const { items, providerId, projectId, threadCwd, toolSkillNames, disabledSkillNames, query } =
-    input;
+  const {
+    items,
+    providerId,
+    projectId,
+    threadCwd,
+    toolSkillNames,
+    disabledSkillNames,
+    invokedSkills,
+    query,
+  } = input;
   const cwd = threadCwd === null ? null : normalizeProjectPathForComparison(threadCwd);
   const active: SkillCatalogItem[] = [];
   const other: SkillCatalogItem[] = [];
   for (const item of filterSkillsCatalog(items, { ...DEFAULT_SKILL_LIST_FILTER, query })) {
+    if (invokedSkills !== undefined) {
+      const sameCwd =
+        cwd !== null &&
+        item.workspace !== null &&
+        normalizeProjectPathForComparison(item.workspace.cwd) === cwd;
+      const matchedByPath = matchesInvokedPath(item, invokedSkills.paths);
+      const matchedByName = matchesSkillNameSet(item, providerId, invokedSkills.names);
+      if (matchedByPath) {
+        active.push(item);
+        continue;
+      }
+      if (
+        item.origin === "repo-local" &&
+        cwd !== null &&
+        item.workspace !== null &&
+        !sameCwd &&
+        !(projectId != null && item.workspace.projectId === projectId)
+      ) {
+        other.push(item);
+        continue;
+      }
+      if (matchedByName) active.push(item);
+      else other.push(item);
+      continue;
+    }
     if (disabledSkillNames && matchesSkillNameSet(item, providerId, disabledSkillNames)) {
       other.push(item);
       continue;

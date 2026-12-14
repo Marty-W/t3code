@@ -15385,5 +15385,11 @@
   "ec102685f1317d7e": "Wszystkie umiejętności",
   "ee54707d4ee8fce1": "Otwórz pełny widok",
   "4e40f61219151c01": "Zacytuj tę sekcję w polu wiadomości",
-  "83a67d661b2dc361": "Wstaw umiejętność do wiadomości"
+  "83a67d661b2dc361": "Wstaw umiejętność do wiadomości",
+  "Full text": "Full text",
+  "Section text": "Section text",
+  "This file has full-text edits queued.": "This file has full-text edits queued.",
+  "Open Full text": "Open Full text",
+  "Invoked in this thread": "Invoked in this thread",
+  "No skills invoked in this thread yet.": "No skills invoked in this thread yet."
 }

@@ -13605,7 +13605,14 @@
   "3399ff8d8652ca56": "Los hilos se quedan en sus listas actuales.",
   "4ae50f4e814f3569": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mantén pulsado un hilo para añadirlo a un grupo, o el encabezado de un grupo para renombrarlo o desagruparlo.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " hilo"], "other": [["shown"], " hilos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo"],
+        "other": [["shown"], " hilos"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14287,5 +14294,11 @@
   "ec102685f1317d7e": "Todas las skills",
   "ee54707d4ee8fce1": "Abrir el lector completo",
   "4e40f61219151c01": "Citar esta sección en el mensaje",
-  "83a67d661b2dc361": "Insertar skill en el mensaje"
+  "83a67d661b2dc361": "Insertar skill en el mensaje",
+  "Full text": "Texto completo",
+  "Section text": "Texto de la sección",
+  "This file has full-text edits queued.": "Este archivo tiene ediciones de texto completo en cola.",
+  "Open Full text": "Abrir texto completo",
+  "Invoked in this thread": "Invocados en este hilo",
+  "No skills invoked in this thread yet.": "Aún no se ha invocado ninguna skill en este hilo."
 }

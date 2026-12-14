@@ -1,6 +1,7 @@
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
+import { createTwoFilesPatch } from "diff";
 import { buildSkillCopyQuote, SKILL_FORK_HINT } from "./skillCitation";
-import { utf8ByteLength } from "./skillFrontmatter";
+import { splitSkillFrontmatterRaw, utf8ByteLength } from "./skillFrontmatter";
 import type { SkillCatalogItem, SkillQueuedNote, SkillWorkspaceLocation } from "./skillTypes";
 
 export const SKILL_OVERVIEW_HEADING = "Overview";
@@ -10,6 +11,8 @@ export interface SkillMarkdownSection {
   readonly heading: string;
   readonly body: string;
   readonly lineNumber: number;
+  readonly startLine: number;
+  readonly endLine: number;
 }
 
 export function parseSkillMarkdownSections(body: string): readonly SkillMarkdownSection[] {
@@ -24,13 +27,22 @@ export function parseSkillMarkdownSections(body: string): readonly SkillMarkdown
   function finish(end: number) {
     const content = lines.slice(start, end).join("\n").trim();
     if (heading !== undefined) {
-      sections.push({ id: `section-${index++}`, heading, body: content, lineNumber: start });
+      sections.push({
+        id: `section-${index++}`,
+        heading,
+        body: content,
+        lineNumber: start,
+        startLine: start,
+        endLine: end,
+      });
     } else if (content) {
       sections.push({
         id: "overview",
         heading: title ?? SKILL_OVERVIEW_HEADING,
         body: content,
         lineNumber: 1,
+        startLine: start,
+        endLine: end,
       });
     }
   }
@@ -59,6 +71,62 @@ export function parseSkillMarkdownSections(body: string): readonly SkillMarkdown
   }
   finish(lines.length);
   return sections;
+}
+
+export function normalizeSkillLineEndings(value: string) {
+  return value.replace(/\r\n?/g, "\n");
+}
+
+export function skillFulltextNoteId(filePath: string) {
+  return `fulltext:${filePath}`;
+}
+
+export function buildSkillTextDiff(filePath: string, before: string, after: string): string | null {
+  const original = normalizeSkillLineEndings(before);
+  const edited = normalizeSkillLineEndings(after);
+  if (original === edited) return null;
+  const patch = createTwoFilesPatch(filePath, filePath, original, edited, undefined, undefined, {
+    context: 2,
+  });
+  return patch.replace(/^=+\r?\n/, "").trim();
+}
+
+export function composeSkillFileDraft(input: {
+  readonly contents: string;
+  readonly filePath: string;
+  readonly notes: readonly SkillQueuedNote[];
+}): string {
+  const { contents, filePath, notes } = input;
+  const fulltext = notes.find(
+    (item) =>
+      item.source === "fulltext-edit" && item.file === filePath && item.editedText !== undefined,
+  );
+  if (fulltext?.editedText !== undefined) return fulltext.editedText;
+  const sectionEdits = new Map<string, string>();
+  for (const item of notes) {
+    if (
+      item.source === "section-tweak" &&
+      item.file === filePath &&
+      item.editedText !== undefined
+    ) {
+      sectionEdits.set(item.id, normalizeSkillLineEndings(item.editedText));
+    }
+  }
+  if (sectionEdits.size === 0) return normalizeSkillLineEndings(contents);
+  const { rawFrontmatter, rawBody } = splitSkillFrontmatterRaw(normalizeSkillLineEndings(contents));
+  const sections = parseSkillMarkdownSections(rawBody);
+  const lines = rawBody.split("\n");
+  for (const section of [...sections].reverse()) {
+    const edited = sectionEdits.get(`section:${filePath}:${section.id}`);
+    if (edited === undefined) continue;
+    let lead = section.startLine;
+    while (lead < section.endLine && lines[lead]?.trim() === "") lead += 1;
+    let trail = section.endLine;
+    while (trail > lead && lines[trail - 1]?.trim() === "") trail -= 1;
+    const replacement = edited ? edited.split("\n") : [];
+    lines.splice(lead, trail - lead, ...replacement);
+  }
+  return `${rawFrontmatter}${lines.join("\n")}`;
 }
 
 export interface SkillTriggerDraft {
@@ -216,7 +284,16 @@ export function buildSkillIterationPrompt(input: {
       const target = isOverview ? "Preamble" : `## ${section.heading}`;
       const location =
         !isOverview && section.lineNumber !== undefined ? ` (line ${section.lineNumber})` : "";
-      parts.push(`\`${formatFile(section.file)}\` · \`${target}\`${location}\n${section.note}`);
+      const body =
+        section.editedText !== undefined ? `\`\`\`diff\n${section.note}\n\`\`\`` : section.note;
+      parts.push(`\`${formatFile(section.file)}\` · \`${target}\`${location}\n${body}`);
+    }
+  }
+  const fulltextEdits = notes.filter(({ source }) => source === "fulltext-edit");
+  if (fulltextEdits.length) {
+    parts.push("## Full-text edits");
+    for (const edit of fulltextEdits) {
+      parts.push(`\`${formatFile(edit.file)}\`\n\`\`\`diff\n${edit.note}\n\`\`\``);
     }
   }
   const annotations = notes.filter(({ source }) => source === "annotation");

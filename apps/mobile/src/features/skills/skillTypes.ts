@@ -55,11 +55,12 @@ export interface SkillCatalogItem {
 
 export interface SkillQueuedNote {
   readonly id: string;
-  readonly source: "annotation" | "section-tweak" | "trigger-edit";
+  readonly source: "annotation" | "section-tweak" | "trigger-edit" | "fulltext-edit";
   readonly file: string;
   readonly heading?: string;
   readonly lineNumber?: number;
   readonly quote?: string;
+  readonly editedText?: string;
   readonly note: string;
 }
 

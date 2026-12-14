@@ -9,6 +9,7 @@ import { buildSkillsCatalog } from "./skillsCatalog";
 import type { SkillCatalogItem, SkillCatalogProvider } from "./skillTypes";
 import {
   buildNextSkillToolOverrides,
+  extractInvokedThreadSkills,
   filterToolsForProvider,
   findThreadSkillTool,
   formatDrawerSectionQuote,
@@ -316,4 +317,52 @@ it("matches skill diffs across repo subdirectories and renames out of the skill 
       nestedDir,
     ),
   ).toHaveLength(1);
+});
+
+it("extracts only skills actually invoked or read in thread turn items", () => {
+  const invoked = extractInvokedThreadSkills([
+    {
+      type: "dynamic_tool",
+      toolName: "Skill",
+      input: { skill: "t3-pstack:poteto-mode" },
+    } as never,
+    {
+      type: "dynamic_tool",
+      toolName: "Read",
+      input: { Path: "/home/dev/repo/.agents/skills/verify-mobile/SKILL.md" },
+    } as never,
+    {
+      type: "dynamic_tool",
+      toolName: "t3-code.delegate_task",
+      input: { task: "mention /skills/agent-desktop/SKILL.md in prompt" },
+    } as never,
+    {
+      type: "command_execution",
+      input: "cat ~/agents/t3-pstack/plugins/pstack/skills/architect/SKILL.md",
+    } as never,
+    {
+      type: "user_message",
+      text: "/grilling please also use $deslop on this diff",
+    } as never,
+  ]);
+  expect([...invoked.names].sort()).toEqual([
+    "architect",
+    "deslop",
+    "grilling",
+    "poteto-mode",
+    "t3-pstack:poteto-mode",
+    "verify-mobile",
+  ]);
+  expect(invoked.names.has("agent-desktop")).toBe(false);
+
+  const poteto = skill("poteto-mode", { origin: "t3-pstack", providers: [claudeId] });
+  const unused = skill("agent-desktop", { origin: "core", providers: [claudeId] });
+  const grouped = orderThreadDrawerSkills({
+    items: [unused, poteto],
+    providerId: claudeId,
+    threadCwd: "/home/dev/repo",
+    invokedSkills: invoked,
+    query: "",
+  });
+  expect(grouped).toEqual({ active: [poteto], other: [unused] });
 });

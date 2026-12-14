@@ -13597,7 +13597,14 @@
   "3399ff8d8652ca56": "As threads continuam nas listas atuais.",
   "4ae50f4e814f3569": "Mantém threads relacionadas de uma máquina juntas na lista de threads, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Ative em cada máquina. Toque e segure uma thread para adicioná-la a um grupo, ou o título de um grupo para renomeá-lo ou desagrupá-lo.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " thread"], "other": [["shown"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14271,5 +14278,11 @@
   "ec102685f1317d7e": "Todas as skills",
   "ee54707d4ee8fce1": "Abrir leitor completo",
   "4e40f61219151c01": "Citar esta seção na mensagem",
-  "83a67d661b2dc361": "Inserir skill na mensagem"
+  "83a67d661b2dc361": "Inserir skill na mensagem",
+  "Full text": "Texto completo",
+  "Section text": "Texto da seção",
+  "This file has full-text edits queued.": "Este arquivo tem edições de texto completo na fila.",
+  "Open Full text": "Abrir texto completo",
+  "Invoked in this thread": "Invocadas nesta thread",
+  "No skills invoked in this thread yet.": "Nenhuma skill invocada nesta thread ainda."
 }

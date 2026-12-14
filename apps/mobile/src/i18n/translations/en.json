@@ -13384,7 +13384,14 @@
   "3399ff8d8652ca56": "Threads stay in their current lists.",
   "4ae50f4e814f3569": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long press a thread to add it to a group, or a group's heading to rename or ungroup it.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " thread"], "other": [["shown"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
   ],
   "079c938b15263152": [
     [
@@ -14047,5 +14054,11 @@
   "ec102685f1317d7e": "All skills",
   "ee54707d4ee8fce1": "Open full reader",
   "4e40f61219151c01": "Quote this section in the composer",
-  "83a67d661b2dc361": "Drop skill into composer"
+  "83a67d661b2dc361": "Drop skill into composer",
+  "Full text": "Full text",
+  "Section text": "Section text",
+  "This file has full-text edits queued.": "This file has full-text edits queued.",
+  "Open Full text": "Open Full text",
+  "Invoked in this thread": "Invoked in this thread",
+  "No skills invoked in this thread yet.": "No skills invoked in this thread yet."
 }

@@ -1,4 +1,5 @@
 import { LegendList } from "@legendapp/list/react-native";
+import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/models";
 import type {
   AgentToolsSkill,
   EnvironmentId,
@@ -38,6 +39,7 @@ import { parseSkillMarkdownSections, SKILL_OVERVIEW_HEADING } from "./skillTweak
 import type { SkillCatalogItem } from "./skillTypes";
 import {
   buildNextSkillToolOverrides,
+  extractInvokedThreadSkills,
   filterToolsForProvider,
   findThreadSkillTool,
   formatDrawerSectionQuote,
@@ -63,6 +65,7 @@ export function ThreadSkillsDrawer(props: {
   readonly providerId: ProviderInstanceId | null;
   readonly driverKind: ProviderDriverKind | null | undefined;
   readonly toolOverrides: ThreadToolOverrides | undefined;
+  readonly turnItems?: readonly ThreadStructureTurnItem[];
   readonly canOperate: boolean;
   readonly onOpenFullReader: (skill: SkillCatalogItem) => void;
 }) {
@@ -176,6 +179,7 @@ export function ThreadSkillsDrawer(props: {
     const key = tool.name.toLowerCase();
     if ((enabled.get(key) ?? tool.settingsEnabled) === false) disabledSkillNames.add(key);
   }
+  const invokedSkills = extractInvokedThreadSkills(props.turnItems ?? []);
   const { active, other } = orderThreadDrawerSkills({
     items: catalog.items,
     providerId,
@@ -183,6 +187,7 @@ export function ThreadSkillsDrawer(props: {
     threadCwd,
     toolSkillNames: new Set(providerTools.map((tool) => tool.name.toLowerCase())),
     disabledSkillNames,
+    invokedSkills,
     query,
   });
 
@@ -223,6 +228,21 @@ export function ThreadSkillsDrawer(props: {
             contentContainerStyle={{ paddingBottom: bottom }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
+            ListHeaderComponent={
+              other.length > 0 && active.length === 0 && !query.trim() && !catalog.isLoading ? (
+                <View className="px-4 pt-3 pb-1">
+                  <Text
+                    accessibilityRole="header"
+                    className="text-sm font-t3-medium text-foreground-muted"
+                  >
+                    {gt`Invoked in this thread`}
+                  </Text>
+                  <Text className="pt-1 text-sm text-foreground-muted">
+                    {gt`No skills invoked in this thread yet.`}
+                  </Text>
+                </View>
+              ) : null
+            }
             ListEmptyComponent={
               catalog.isLoading ? (
                 <AppActivityIndicator />
@@ -241,7 +261,7 @@ export function ThreadSkillsDrawer(props: {
                       accessibilityRole="header"
                       className="px-4 pt-4 pb-1 text-sm font-t3-medium text-foreground-muted"
                     >
-                      {index < active.length ? gt`Active in this thread` : gt`All skills`}
+                      {index < active.length ? gt`Invoked in this thread` : gt`All skills`}
                     </Text>
                   ) : null}
                   <View className="flex-row items-center gap-2 border-b border-border-subtle pr-4">
