@@ -61,7 +61,7 @@ import {
   computeMarkdownChunkStartLines,
   findMarkdownFileAnnotationMatches,
   type MarkdownFileAnnotationMatch,
-} from "./markdownFileAnnotation";
+} from "@t3tools/client-runtime/markdown-file-annotation";
 import { ReviewSelectionActionBar } from "../review/ReviewSelectionActionBar";
 import { nativeSourceRowId } from "./nativeSourceFileAdapter";
 import { SourceFileSurface } from "./SourceFileSurface";

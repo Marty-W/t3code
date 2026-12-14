@@ -2,7 +2,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import type { Nodes } from "hast";
-import { useRef, type MouseEvent as ReactMouseEvent } from "react";
+import { useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 
 import {
   githubHeadingSlug,
@@ -19,6 +19,10 @@ import {
   resolveMarkdownFileLinkMeta,
 } from "~/markdown-links";
 import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview";
+import {
+  type MarkdownAnnotationSubmission,
+  MarkdownSelectionToolbar,
+} from "./MarkdownSelectionToolbar";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
@@ -258,6 +262,8 @@ export function ChunkedMarkdown(props: {
   readonly onTaskListChange?:
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
+  readonly annotationResetKey?: string | undefined;
+  readonly onAnnotateSelection?: ((selection: MarkdownAnnotationSubmission) => void) | undefined;
 }) {
   const { chunks, onTaskListChange } = props;
   const items: ChunkItem[] = [];
@@ -274,6 +280,11 @@ export function ChunkedMarkdown(props: {
     items.push({ kind: "footnotes", index: items.length, section: footnotesSection });
   }
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const setContainerElement = (node: HTMLDivElement | null) => {
+    containerRef.current = node;
+    setContainer(node);
+  };
   const listRef = useRef<LegendListRef | null>(null);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   const positionKey = previewPositionKey(
@@ -468,7 +479,7 @@ export function ChunkedMarkdown(props: {
 
   const list = (
     <div
-      ref={containerRef}
+      ref={setContainerElement}
       // Clicking the text focuses the preview, so Select All stays inside it.
       tabIndex={-1}
       className="flex min-h-0 flex-1 flex-col outline-none"
@@ -601,6 +612,20 @@ export function ChunkedMarkdown(props: {
       }
     >
       {list}
+      {props.onAnnotateSelection ? (
+        <MarkdownSelectionToolbar
+          container={container}
+          chunks={chunks}
+          definitions={props.definitions}
+          footnotesItemIndex={footnotesItemIndex}
+          resetKey={
+            props.annotationResetKey !== undefined
+              ? `${positionKey}:${props.annotationResetKey}`
+              : `${positionKey}:${joinMarkdownChunks(chunks)}`
+          }
+          onSubmit={props.onAnnotateSelection}
+        />
+      ) : null}
     </RenderedMarkdownFind>
   );
 }

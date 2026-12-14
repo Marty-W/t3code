@@ -17100,7 +17100,12 @@
     [
       "count",
       "plural",
-      { "few": "секунды", "many": "секунд", "one": "секунда", "other": "секунды" }
+      {
+        "few": "секунды",
+        "many": "секунд",
+        "one": "секунда",
+        "other": "секунды"
+      }
     ]
   ],
   "ec045fc4902f8611": "Интервал проверки провайдеров",
@@ -24943,5 +24948,11 @@
   "66825eec862c9c1c": "Включайте только то, что хотите попробовать. Позже любую из них можно выключить здесь.",
   "454bb336dd9f898e": "Назад",
   "0cba1f5dd57f69fe": "Понятно",
-  "7fb7ec3e37bcad13": "Не удалось сохранить. Попробуйте ещё раз."
+  "7fb7ec3e37bcad13": "Не удалось сохранить. Попробуйте ещё раз.",
+  "1e0b2f31e2ec99b4": "Unable to locate passage",
+  "cb052cd5a1c18682": "Select more surrounding text to annotate this passage accurately.",
+  "e532fa4d373a7f47": "Choose passage",
+  "88825bfe5dcce905": "Choose a different passage",
+  "3601d6c9430b5759": "Choose passage",
+  "12b3f524711d2d6d": "This text appears more than once. Choose the passage you selected."
 }

@@ -118,6 +118,7 @@ import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
+import type { MarkdownAnnotationSubmission } from "./MarkdownSelectionToolbar";
 import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 import {
@@ -1399,6 +1400,7 @@ function RenderedMarkdownSurface({
   workspaceMutationId,
   readOnly,
   onPendingChange,
+  onAnnotateSelection,
 }: Omit<
   EditableFileSurfaceProps,
   | "resolvedTheme"
@@ -1412,17 +1414,21 @@ function RenderedMarkdownSurface({
   threadRef: ScopedThreadRef;
   readOnly: boolean;
   workspaceMutationId: string | null;
+  onAnnotateSelection: (
+    selection: MarkdownAnnotationSubmission & { readonly contents: string },
+  ) => void;
 }) {
   const saveTarget = { environmentId, cwd, relativePath };
   useFileSaveSession(saveTarget, onPendingChange);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
+  const currentContents = () =>
+    getOptimisticProjectFileQueryData(environmentId, cwd, relativePath)?.contents ?? contents;
   const onTaskListChange = readOnly
     ? undefined
     : ({ markerOffset, checked }: { readonly markerOffset: number; readonly checked: boolean }) => {
-        const currentContents =
-          getOptimisticProjectFileQueryData(environmentId, cwd, relativePath)?.contents ?? contents;
-        const nextContents = setMarkdownTaskChecked(currentContents, markerOffset, checked);
-        if (nextContents === currentContents) return;
+        const latestContents = currentContents();
+        const nextContents = setMarkdownTaskChecked(latestContents, markerOffset, checked);
+        if (nextContents === latestContents) return;
         setProjectFileQueryData(environmentId, cwd, relativePath, nextContents);
         changeFileSaveSession(saveTarget, nextContents);
       };
@@ -1435,6 +1441,10 @@ function RenderedMarkdownSurface({
       threadRef={threadRef}
       workspaceMutationId={workspaceMutationId}
       onTaskListChange={onTaskListChange}
+      annotationResetKey={contents}
+      onAnnotateSelection={(selection) =>
+        onAnnotateSelection({ ...selection, contents: currentContents() })
+      }
     />
   );
 }
@@ -1507,7 +1517,10 @@ function FilePreviewPanelContent({
     attachment === undefined ? resolveFilePreviewPath(requestedPath, cwd) : requestedPath;
   const draft = typeof composerDraftTarget === "string";
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
-  const quoteReadOnlySelection = (filePath: string, selection: ReadOnlySourceQuoteSelection) => {
+  const addFileReviewComment = (
+    filePath: string,
+    selection: ReadOnlySourceQuoteSelection & { readonly text?: string },
+  ) => {
     addReviewComment(
       composerDraftTarget,
       buildFileReviewComment({
@@ -1515,7 +1528,7 @@ function FilePreviewPanelContent({
         filePath,
         startLine: selection.startLine,
         endLine: selection.endLine,
-        text: "",
+        text: selection.text ?? "",
         contents: selection.contents,
       }),
     );
@@ -2121,7 +2134,10 @@ function FilePreviewPanelContent({
               revealLine={revealLine}
               revealRequestId={revealRequestId}
               wordWrap={wordWrap}
-              onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
+              onQuoteSelection={(selection) => addFileReviewComment(relativePath, selection)}
+              onAnnotateMarkdownSelection={(selection) =>
+                addFileReviewComment(relativePath, selection)
+              }
             />
           ) : relativePath &&
             absolutePath &&
@@ -2196,6 +2212,7 @@ function FilePreviewPanelContent({
                   file.data.truncated || file.data.readOnly === true || isHostFile || !canWriteFiles
                 }
                 onPendingChange={handlePendingChange}
+                onAnnotateSelection={(selection) => addFileReviewComment(relativePath, selection)}
               />
             ) : tableDelimiter && renderTable ? (
               <DelimitedTablePreview
@@ -2216,7 +2233,7 @@ function FilePreviewPanelContent({
                 text={file.data.contents}
                 onPostRender={fileLineReveal("codeView")}
                 wordWrap={wordWrap}
-                onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
+                onQuoteSelection={(selection) => addFileReviewComment(relativePath, selection)}
               />
             ) : (
               <DiffWorkerPoolProvider>
@@ -2402,6 +2419,9 @@ export function WorkspaceLargeTextPreview(props: {
   revealRequestId: number;
   wordWrap: boolean;
   onQuoteSelection?: (selection: ReadOnlySourceQuoteSelection) => void;
+  onAnnotateMarkdownSelection?: (
+    selection: MarkdownAnnotationSubmission & { readonly contents: string },
+  ) => void;
 }) {
   const isLocalFile = useAtomValue(clientHostEnvironmentAtom(props.environmentId));
   const resource = largeFileResource(props.threadRef, props.absolutePath, props.draftCwd);
@@ -2465,6 +2485,9 @@ export function WorkspaceLargeTextPreview(props: {
       revealRequestId={props.revealRequestId}
       wordWrap={props.wordWrap}
       {...(props.onQuoteSelection ? { onQuoteSelection: props.onQuoteSelection } : {})}
+      {...(props.onAnnotateMarkdownSelection
+        ? { onAnnotateMarkdownSelection: props.onAnnotateMarkdownSelection }
+        : {})}
     />
   );
 }

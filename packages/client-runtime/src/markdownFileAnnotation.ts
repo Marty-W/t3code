@@ -1,3 +1,4 @@
+import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import type { Code, Root, RootContent } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
@@ -212,7 +213,8 @@ export function findMarkdownFileAnnotationMatches(
     return [];
   }
 
-  const source = chunkText.startsWith("\uFEFF") ? chunkText.slice(1) : chunkText;
+  const withoutBom = chunkText.startsWith("\uFEFF") ? chunkText.slice(1) : chunkText;
+  const source = chunkStartLine === 1 ? maskMarkdownFrontmatter(withoutBom) : withoutBom;
   const rawLines = source.replace(/\r\n?/g, "\n").split("\n");
   const parseSource = definitions.length > 0 ? `${source}\n\n${definitions}` : source;
 

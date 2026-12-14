@@ -17300,7 +17300,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -25096,5 +25101,11 @@
   "66825eec862c9c1c": "Włącz tylko to, co chcesz wypróbować. Każdą z nich możesz później wyłączyć tutaj.",
   "454bb336dd9f898e": "Wróć",
   "0cba1f5dd57f69fe": "Rozumiem",
-  "7fb7ec3e37bcad13": "Nie udało się zapisać. Spróbuj ponownie."
+  "7fb7ec3e37bcad13": "Nie udało się zapisać. Spróbuj ponownie.",
+  "1e0b2f31e2ec99b4": "Unable to locate passage",
+  "cb052cd5a1c18682": "Select more surrounding text to annotate this passage accurately.",
+  "e532fa4d373a7f47": "Choose passage",
+  "88825bfe5dcce905": "Choose a different passage",
+  "3601d6c9430b5759": "Choose passage",
+  "12b3f524711d2d6d": "This text appears more than once. Choose the passage you selected."
 }

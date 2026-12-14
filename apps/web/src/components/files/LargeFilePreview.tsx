@@ -5,6 +5,7 @@ import { useGT } from "gt-react";
 import { lazy, Suspense, useImperativeHandle, type RefObject } from "react";
 
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
+import type { MarkdownAnnotationSubmission } from "./MarkdownSelectionToolbar";
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 import { countLineBreaks, useFullFileMarkdown, useFullFileText } from "./fullFileText";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
@@ -37,6 +38,9 @@ export default function LargeFilePreview(props: {
   readonly revealRequestId: number;
   readonly wordWrap: boolean;
   readonly onQuoteSelection?: (selection: ReadOnlySourceQuoteSelection) => void;
+  readonly onAnnotateMarkdownSelection?: (
+    selection: MarkdownAnnotationSubmission & { readonly contents: string },
+  ) => void;
 }) {
   const plain = props.delimiter !== null || props.sizeBytes > FULL_TEXT_MAX_BYTES;
   return plain ? <PlainViewer {...props} /> : <FullTextPreview {...props} />;
@@ -81,6 +85,7 @@ function MarkdownText(
     readonly file: { readonly text: string; readonly done: boolean };
   },
 ) {
+  const { onAnnotateMarkdownSelection } = props;
   return (
     <ChunkedMarkdown
       {...useFullFileMarkdown(props.src, props.file.text)}
@@ -89,6 +94,13 @@ function MarkdownText(
       relativePath={props.name}
       threadRef={props.threadRef}
       workspaceMutationId={props.workspaceMutationId}
+      annotationResetKey={props.file.text}
+      {...(onAnnotateMarkdownSelection
+        ? {
+            onAnnotateSelection: (selection) =>
+              onAnnotateMarkdownSelection({ ...selection, contents: props.file.text }),
+          }
+        : {})}
     />
   );
 }

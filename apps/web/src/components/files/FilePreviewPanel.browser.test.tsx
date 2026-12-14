@@ -1074,3 +1074,294 @@ describe("source file highlight quoting", () => {
     );
   });
 });
+
+function selectRenderedText(container: HTMLElement, text: string, occurrence = 0) {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let seen = 0;
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const content = node.textContent ?? "";
+    let offset = content.indexOf(text);
+    while (offset !== -1) {
+      if (seen === occurrence) {
+        const host = node.parentElement!;
+        host.dispatchEvent(
+          new PointerEvent("pointerdown", { bubbles: true, button: 0, isPrimary: true }),
+        );
+        document.getSelection()!.setBaseAndExtent(node, offset, node, offset + text.length);
+        document.dispatchEvent(new Event("selectionchange"));
+        window.dispatchEvent(
+          new PointerEvent("pointerup", { bubbles: true, button: 0, isPrimary: true }),
+        );
+        window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+        return host;
+      }
+      seen += 1;
+      offset = content.indexOf(text, offset + 1);
+    }
+  }
+  throw new Error(`Could not find text "${text}" (occurrence ${occurrence})`);
+}
+
+describe("rendered Markdown passage annotations", () => {
+  it("quotes with an empty note after YAML frontmatter, preserves native copy, and supports commenting", async () => {
+    using _settings = setup();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    using _style = { [Symbol.dispose]: () => style.remove() };
+    const annotationThread = {
+      environmentId,
+      threadId: ThreadId.make("markdown-annotation-thread"),
+    };
+    const contents = [
+      "---",
+      "title: Release Notes",
+      "status: draft",
+      "---",
+      "",
+      "# Overview",
+      "",
+      "Check **deployment guardrails** before shipping.",
+      "",
+      "```ts",
+      "const retries = 3;",
+      "```",
+    ].join("\n");
+    state.file = {
+      relativePath: "docs/release.md",
+      contents,
+      byteLength: contents.length,
+      truncated: false,
+    };
+
+    await using screen = await render(
+      <div style={{ height: 600, width: 800, display: "flex", flexDirection: "column" }}>
+        {filePreview("docs/release.md", null, null, annotationThread)}
+      </div>,
+    );
+
+    await vi.waitFor(() => {
+      expect(screen.container.textContent).toContain("deployment guardrails");
+    });
+
+    const targetEl = selectRenderedText(screen.container, "deployment guardrails");
+    const quoteButton = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>(
+        '[data-file-selection-toolbar] button[aria-label="Quote selection in composer"]',
+      );
+      expect(button).not.toBeNull();
+      return button!;
+    });
+
+    const clipboardData = new DataTransfer();
+    targetEl.dispatchEvent(
+      new ClipboardEvent("copy", { clipboardData, bubbles: true, cancelable: true }),
+    );
+    expect(clipboardData.getData("text/plain")).toBe("deployment guardrails");
+
+    await userEvent.click(quoteButton);
+    await vi.waitFor(() => {
+      const comments =
+        useComposerDraftStore.getState().getComposerDraft(annotationThread)?.reviewComments ?? [];
+      expect(comments).toHaveLength(1);
+      expect(comments[0]).toMatchObject({
+        filePath: "docs/release.md",
+        sectionId: "file:docs/release.md",
+        sectionTitle: "File excerpt",
+        startIndex: 7,
+        endIndex: 7,
+        rangeLabel: "L8",
+        text: "",
+        fenceLanguage: "md",
+        diff: "Check **deployment guardrails** before shipping.",
+      });
+    });
+    expect(document.getSelection()?.isCollapsed ?? true).toBe(true);
+    await vi.waitFor(() =>
+      expect(document.querySelector("[data-file-selection-toolbar]")).toBeNull(),
+    );
+
+    const codeElement = await vi.waitFor(() => {
+      const code = screen.container.querySelector<HTMLElement>("pre:not(.invisible) code");
+      expect(code?.textContent).toContain("const retries = 3;");
+      return code!;
+    });
+    codeElement.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, button: 0, isPrimary: true }),
+    );
+    const codeRange = document.createRange();
+    codeRange.selectNodeContents(codeElement);
+    const browserSelection = document.getSelection()!;
+    browserSelection.removeAllRanges();
+    browserSelection.addRange(codeRange);
+    document.dispatchEvent(new Event("selectionchange"));
+    window.dispatchEvent(
+      new PointerEvent("pointerup", { bubbles: true, button: 0, isPrimary: true }),
+    );
+    window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+    const commentAction = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>(
+        '[data-file-selection-toolbar] button[aria-label="Comment on selection"]',
+      );
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    await userEvent.click(commentAction);
+
+    const textarea = await vi.waitFor(() => {
+      const field = document.querySelector<HTMLTextAreaElement>(
+        '[data-file-selection-toolbar][data-markdown-selection-mode="compose"] textarea',
+      );
+      expect(field).not.toBeNull();
+      return field!;
+    });
+    const submitCommentButton = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("[data-file-selection-toolbar] button"),
+    ).find((button) => button.textContent?.trim() === "Comment")!;
+    expect(submitCommentButton.disabled).toBe(true);
+
+    await userEvent.type(textarea, "Make retry count configurable");
+    expect(submitCommentButton.disabled).toBe(false);
+    await userEvent.click(submitCommentButton);
+
+    await vi.waitFor(() => {
+      const comments =
+        useComposerDraftStore.getState().getComposerDraft(annotationThread)?.reviewComments ?? [];
+      expect(comments).toHaveLength(2);
+      expect(comments[1]).toMatchObject({
+        filePath: "docs/release.md",
+        sectionId: "file:docs/release.md",
+        sectionTitle: "File comment",
+        startIndex: 10,
+        endIndex: 10,
+        rangeLabel: "L11",
+        text: "Make retry count configurable",
+        fenceLanguage: "md",
+        diff: "const retries = 3;",
+      });
+    });
+    expect(document.getSelection()?.isCollapsed ?? true).toBe(true);
+    await vi.waitFor(() =>
+      expect(document.querySelector("[data-file-selection-toolbar]")).toBeNull(),
+    );
+  });
+
+  it("shows a compact line-range picker for ambiguous passages before quoting or commenting", async () => {
+    using _settings = setup();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    using _style = { [Symbol.dispose]: () => style.remove() };
+    const pickerThread = {
+      environmentId,
+      threadId: ThreadId.make("markdown-picker-thread"),
+    };
+    const contents = [
+      "Check retry policy early.",
+      "Unrelated middle line.",
+      "Verify retry policy before deploy.",
+    ].join("\n");
+    state.file = {
+      relativePath: "docs/policy.md",
+      contents,
+      byteLength: contents.length,
+      truncated: false,
+    };
+
+    await using screen = await render(
+      <div style={{ height: 600, width: 800, display: "flex", flexDirection: "column" }}>
+        {filePreview("docs/policy.md", null, null, pickerThread)}
+      </div>,
+    );
+
+    await vi.waitFor(() => {
+      expect(screen.container.textContent).toContain("Verify retry policy before deploy.");
+    });
+
+    selectRenderedText(screen.container, "retry policy", 0);
+    const quoteButton = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>(
+        '[data-file-selection-toolbar] button[aria-label="Quote selection in composer"]',
+      );
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    await userEvent.click(quoteButton);
+
+    const choices = await vi.waitFor(() => {
+      const buttons = Array.from(
+        document.querySelectorAll<HTMLButtonElement>("[data-markdown-passage-choice]"),
+      );
+      expect(buttons).toHaveLength(2);
+      return buttons;
+    });
+    expect(choices[0]!.textContent).toContain("L1");
+    expect(choices[0]!.textContent).toContain("Check retry policy early.");
+    expect(choices[1]!.textContent).toContain("L3");
+    expect(choices[1]!.textContent).toContain("Verify retry policy before deploy.");
+
+    await userEvent.click(choices[1]!);
+    await vi.waitFor(() => {
+      const comments =
+        useComposerDraftStore.getState().getComposerDraft(pickerThread)?.reviewComments ?? [];
+      expect(comments).toHaveLength(1);
+      expect(comments[0]).toMatchObject({
+        filePath: "docs/policy.md",
+        startIndex: 2,
+        endIndex: 2,
+        rangeLabel: "L3",
+        text: "",
+        diff: "Verify retry policy before deploy.",
+      });
+    });
+
+    selectRenderedText(screen.container, "retry policy", 1);
+    const commentButton = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>(
+        '[data-file-selection-toolbar] button[aria-label="Comment on selection"]',
+      );
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    await userEvent.click(commentButton);
+
+    const firstChoice = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>(
+        '[data-markdown-passage-choice="1:1"]',
+      );
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    await userEvent.click(firstChoice);
+
+    const textarea = await vi.waitFor(() => {
+      const field = document.querySelector<HTMLTextAreaElement>(
+        '[data-file-selection-toolbar][data-markdown-selection-mode="compose"] textarea',
+      );
+      expect(field).not.toBeNull();
+      return field!;
+    });
+    await userEvent.type(textarea, "Link to runbook");
+    const composeQuoteButton = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("[data-file-selection-toolbar] button"),
+    ).find((button) => button.textContent?.trim() === "Quote")!;
+    await userEvent.click(composeQuoteButton);
+
+    await vi.waitFor(() => {
+      const comments =
+        useComposerDraftStore.getState().getComposerDraft(pickerThread)?.reviewComments ?? [];
+      expect(comments).toHaveLength(2);
+      expect(comments[1]).toMatchObject({
+        filePath: "docs/policy.md",
+        startIndex: 0,
+        endIndex: 0,
+        rangeLabel: "L1",
+        text: "Link to runbook",
+        diff: "Check retry policy early.",
+      });
+    });
+    await vi.waitFor(() =>
+      expect(document.querySelector("[data-file-selection-toolbar]")).toBeNull(),
+    );
+  });
+});

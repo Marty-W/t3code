@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   computeMarkdownChunkStartLines,
   findMarkdownFileAnnotationMatches,
-} from "./markdownFileAnnotation";
+} from "./markdownFileAnnotation.js";
 
 describe("computeMarkdownChunkStartLines", () => {
   it("computes 1-based starting line offsets across chunks", () => {
@@ -45,7 +45,7 @@ describe("findMarkdownFileAnnotationMatches", () => {
     ]);
   });
 
-  it("maps inline Markdown formatting, headings, blockquotes, lists, and code blocks to raw lines", () => {
+  it("maps inline Markdown formatting, headings, blockquotes, lists, and fenced code blocks to raw lines", () => {
     const chunk = [
       "# Project **Overview**",
       "",
@@ -60,6 +60,10 @@ describe("findMarkdownFileAnnotationMatches", () => {
       "const answer = 42;",
       "console.log(answer);",
       "```",
+      "",
+      "~~~sh",
+      "echo 'hello from tilde fence'",
+      "~~~",
     ].join("\n");
 
     expect(findMarkdownFileAnnotationMatches(chunk, 1, "Project Overview")).toEqual([
@@ -80,12 +84,21 @@ describe("findMarkdownFileAnnotationMatches", () => {
     expect(findMarkdownFileAnnotationMatches(chunk, 1, "First list item with inline code")).toEqual(
       [{ startLine: 7, endLine: 7, preview: "- First list item with `inline` code" }],
     );
-    expect(findMarkdownFileAnnotationMatches(chunk, 1, "const answer = 42;")).toEqual([
-      { startLine: 11, endLine: 11, preview: "const answer = 42;" },
+    expect(
+      findMarkdownFileAnnotationMatches(chunk, 1, "const answer = 42;\nconsole.log(answer);"),
+    ).toEqual([
+      {
+        startLine: 11,
+        endLine: 12,
+        preview: "const answer = 42; console.log(answer);",
+      },
+    ]);
+    expect(findMarkdownFileAnnotationMatches(chunk, 1, "echo 'hello from tilde fence'")).toEqual([
+      { startLine: 16, endLine: 16, preview: "echo 'hello from tilde fence'" },
     ]);
   });
 
-  it("preserves exact raw file line numbers after masked YAML frontmatter", () => {
+  it("preserves exact raw file line numbers after masked or unmasked YAML frontmatter", () => {
     const rawMarkdown = [
       "---",
       "title: Architecture Notes",
@@ -94,26 +107,46 @@ describe("findMarkdownFileAnnotationMatches", () => {
       "",
       "# Summary",
       "",
-      "Frontmatter lines must keep exact offsets.",
+      "Frontmatter lines must keep exact offsets for draft notes.",
     ].join("\n");
 
     const masked = maskMarkdownFrontmatter(rawMarkdown);
-    const { chunks } = splitMarkdown(masked);
-    const startLines = computeMarkdownChunkStartLines(chunks);
+    const { chunks: maskedChunks } = splitMarkdown(masked);
+    const maskedStartLines = computeMarkdownChunkStartLines(maskedChunks);
 
     expect(
       findMarkdownFileAnnotationMatches(
-        chunks[0]!.text,
-        startLines[0]!,
-        "Frontmatter lines must keep exact offsets.",
+        maskedChunks[0]!.text,
+        maskedStartLines[0]!,
+        "Frontmatter lines must keep exact offsets for draft notes.",
       ),
     ).toEqual([
       {
         startLine: 8,
         endLine: 8,
-        preview: "Frontmatter lines must keep exact offsets.",
+        preview: "Frontmatter lines must keep exact offsets for draft notes.",
       },
     ]);
+
+    const { chunks: rawChunks } = splitMarkdown(rawMarkdown);
+    const rawStartLines = computeMarkdownChunkStartLines(rawChunks);
+
+    expect(
+      findMarkdownFileAnnotationMatches(rawChunks[0]!.text, rawStartLines[0]!, "draft"),
+    ).toEqual([
+      {
+        startLine: 8,
+        endLine: 8,
+        preview: "Frontmatter lines must keep exact offsets for draft notes.",
+      },
+    ]);
+    expect(
+      findMarkdownFileAnnotationMatches(
+        rawChunks[0]!.text,
+        rawStartLines[0]!,
+        "Architecture Notes",
+      ),
+    ).toEqual([]);
   });
 
   it("maps matches in later chunks of a multi-chunk Markdown document", () => {
