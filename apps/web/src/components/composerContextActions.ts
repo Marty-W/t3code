@@ -10,6 +10,11 @@ export interface ComposerContextActions {
   openFile: (fileId: string) => void;
   retryFileUpload?: (fileId: string) => void;
   openMention: (path: string) => void;
+  openSkill?: (target: {
+    readonly name: string;
+    readonly path?: string | undefined;
+    readonly description?: string | null | undefined;
+  }) => void;
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
 }
 

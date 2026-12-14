@@ -517,11 +517,22 @@ function ComposerSkillNodeView({ node }: NodeViewProps) {
   const skillLabel = skill
     ? formatProviderSkillDisplayName(skill)
     : (node.attrs.skillLabel as string) || skillName;
+  const description = skill ? skillPopoverDescription(skill) : skillDescription;
   return (
     <NodeViewWrapper as="span" className={CHIP_NODE_SELECTION_CLASS_NAME}>
       <SkillChipPopover
         label={skillLabel}
-        description={skill ? skillPopoverDescription(skill) : skillDescription}
+        description={description}
+        onOpen={
+          actions.openSkill && skillName
+            ? () =>
+                actions.openSkill?.({
+                  name: skillName,
+                  path: skill?.path,
+                  description,
+                })
+            : undefined
+        }
         onViewInstructions={
           skill?.path && actions.environmentId ? () => actions.openMention(skill.path) : undefined
         }

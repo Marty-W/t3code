@@ -211,6 +211,7 @@ import {
   ComposerContextActionsContext,
   composerContextRecordsFromDraft,
 } from "../composerContextPresentation";
+import { openSkillInspectModal } from "../skills/SkillInspectModal";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import {
   collectInlineContextIds,
@@ -986,6 +987,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
       : {}),
     openMention: (path: string) => useRightPanelStore.getState().openFile(routeThreadRef, path),
+    openSkill: (target: {
+      readonly name: string;
+      readonly path?: string | undefined;
+      readonly description?: string | null | undefined;
+    }) =>
+      openSkillInspectModal({
+        threadRef: routeThreadRef,
+        skillName: target.name,
+        skillPath: target.path,
+        skillDescription: target.description,
+      }),
     expandVideo: (fileId: string) => {
       const file = composerFiles.find((candidate) => candidate.id === fileId);
       if (file && isVideoAttachment(file)) {

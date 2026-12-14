@@ -6,13 +6,18 @@ import type {
   PreviewAnnotationPayload,
   ProjectId,
   ProjectScript,
+  ProviderDriverKind,
+  ProviderInstanceId,
   ResolvedKeybindingsConfig,
   ScopedThreadRef,
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
+  ThreadToolOverrides,
 } from "@t3tools/contracts";
+import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { lazy, Suspense } from "react";
+import { ThreadSkillsPanel } from "../skills/ThreadSkillsPanel";
 import { LinkedThreadPane } from "./LinkedThreadPane";
 import SideThreadPane from "./SideThreadPane";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
@@ -77,6 +82,17 @@ interface RightPanelFileProps {
   readonly onPendingChange: (relativePath: string, pending: boolean) => void;
 }
 
+interface RightPanelSkillsProps {
+  readonly projectId: ProjectId | null;
+  readonly threadCwd: string | null;
+  readonly providerId: ProviderInstanceId | null;
+  readonly driverKind: ProviderDriverKind | null | undefined;
+  readonly toolOverrides: ThreadToolOverrides | undefined;
+  readonly turnItems: ReadonlyArray<ThreadStructureTurnItem>;
+  readonly canOperate: boolean;
+  readonly onFocusComposer: () => void;
+}
+
 export function RightPanelSurfaceContent(props: {
   readonly surface: RightPanelSurface | null;
   readonly activeSurfaceId: string | null;
@@ -101,6 +117,7 @@ export function RightPanelSurfaceContent(props: {
   readonly pullRequest: RightPanelPullRequestProps;
   readonly issuesSupported: boolean;
   readonly files: RightPanelFileProps;
+  readonly skills: RightPanelSkillsProps;
   readonly sideChatParentPanel: SideChatParentPanel;
   readonly onBackToSubagents?: (() => void) | undefined;
   readonly onOpenInMainView?:
@@ -266,6 +283,24 @@ export function RightPanelSurfaceContent(props: {
       );
     case "subagents":
       return <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;
+    case "skills":
+      return (
+        <ThreadSkillsPanel
+          key={scopedThreadKey(threadRef)}
+          environmentId={props.environmentId}
+          threadRef={threadRef}
+          isServerThread={props.serverThreadRef !== null}
+          projectId={props.skills.projectId}
+          threadCwd={props.skills.threadCwd}
+          providerId={props.skills.providerId}
+          driverKind={props.skills.driverKind}
+          toolOverrides={props.skills.toolOverrides}
+          turnItems={props.skills.turnItems}
+          composerDraftTarget={props.composerDraftTarget}
+          canOperate={props.skills.canOperate}
+          onFocusComposer={props.skills.onFocusComposer}
+        />
+      );
     case "thread":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (

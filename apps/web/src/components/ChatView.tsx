@@ -347,6 +347,7 @@ import {
 } from "./chat/composerPromptHistory";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
+import { SkillInspectModalHost } from "./skills/SkillInspectModal";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
 import {
   BranchRestoreConfirmHost,
@@ -2830,6 +2831,7 @@ export default function ChatView(props: ChatViewProps) {
     addFilesSurfaceStable,
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
+    addSkillsSurfaceStable,
     addSubagentsSurfaceStable,
     closePreviewPanelStable,
     copyRightPanelFilePathStable,
@@ -3927,6 +3929,17 @@ export default function ChatView(props: ChatViewProps) {
         onAttachFile: canAttachPreviewFile ? onAttachPreviewFile : undefined,
         onPendingChange: handleFilePendingChangeStable,
       }}
+      skills={{
+        projectId: activeThread.projectId,
+        threadCwd: activeWorkspaceRoot ?? null,
+        providerId: activeProviderInstanceId,
+        driverKind: selectedProviderEntry?.driverKind ?? selectedProvider,
+        toolOverrides:
+          serverProjection?.thread.toolOverrides ?? activeThreadShell?.source.toolOverrides,
+        turnItems: serverProjection?.turnItems ?? EMPTY_TURN_ITEMS,
+        canOperate: canOperateThread,
+        onFocusComposer: focusComposerStable,
+      }}
     />
   ) : null;
   const panelToggleControlProps = {
@@ -4761,6 +4774,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddPullRequests={addPullRequestsSurfaceStable}
           onAddDevice={addDeviceSurfaceStable}
           onAddSubagents={isServerThread ? addSubagentsSurfaceStable : undefined}
+          onAddSkills={addSkillsSurfaceStable}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
           browserAvailable={canOperatePreview && browserAvailable}
           terminalAvailable={activeProject !== null && canOperateTerminal}
@@ -4770,6 +4784,7 @@ export default function ChatView(props: ChatViewProps) {
           pullRequestsAvailable={linkedItemsSurfaceAvailable}
           deviceAvailable={activeThreadRef !== null}
           subagentsAvailable={subagentsSurfaceAvailable}
+          skillsAvailable={activeThreadRef !== null}
           subagentsStatus={subagentsTabStatus}
           sideChatAvailable={sideChat.available}
           sideChatDisabledReason={sideChatDisabledReason}
@@ -4794,6 +4809,14 @@ export default function ChatView(props: ChatViewProps) {
       <ExpandedImageDialogHost
         threadKey={routeThreadKey}
         onAttachFile={canAttachPreviewFile ? onAttachPreviewFile : undefined}
+      />
+      <SkillInspectModalHost
+        threadKey={routeThreadKey}
+        environmentId={activeThread.environmentId}
+        projectId={activeThread.projectId}
+        threadCwd={activeWorkspaceRoot ?? null}
+        providerId={activeProviderInstanceId}
+        onFocusComposer={focusComposerStable}
       />
     </div>
   );

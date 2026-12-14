@@ -6,10 +6,13 @@ import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import { matchInlineSkills } from "@t3tools/shared/inlineSkills";
 
 import { useRightPanelStore } from "~/rightPanelStore";
+import { openSkillInspectModal } from "../skills/SkillInspectModal";
 import { SKILL_CHIP_ICON_SVG } from "../composerInlineChip";
+import { ContextChip, ContextChipLabel } from "../ContextChip";
 import { ContextChipPopover } from "../contextChipParts";
 import { Button } from "../ui/button";
 import { PopoverClose } from "../ui/popover";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ModelMentionChip } from "./ModelMentionChip";
 
 function SkillInlineText(props: {
@@ -29,6 +32,7 @@ function SkillInlineText(props: {
           label={formatProviderSkillDisplayName(skill)}
           description={skillPopoverDescription(skill)}
           copyMarkdown={rawText}
+          onOpen={skillInspectOpener(props.threadRef, skill)}
           onViewInstructions={skillInstructionsOpener(props.threadRef, skill)}
         />
       ),
@@ -105,10 +109,31 @@ export function renderSkillInlineMarkdownChildren(
   });
 }
 
-export function skillPopoverDescription(
-  skill: Pick<ServerProviderSkill, "description" | "shortDescription">,
-) {
+export function skillPopoverDescription(skill: {
+  readonly description?: string | null | undefined;
+  readonly shortDescription?: string | null | undefined;
+}) {
   return skill.description?.trim() || skill.shortDescription?.trim() || null;
+}
+
+export function skillInspectOpener(
+  threadRef: ScopedThreadRef | null | undefined,
+  skill:
+    | (Pick<ServerProviderSkill, "name"> & {
+        readonly path?: string | undefined;
+        readonly description?: string | null | undefined;
+        readonly shortDescription?: string | null | undefined;
+      })
+    | undefined,
+) {
+  if (!threadRef || !skill?.name) return undefined;
+  return () =>
+    openSkillInspectModal({
+      threadRef,
+      skillName: skill.name,
+      skillPath: skill.path,
+      skillDescription: skillPopoverDescription(skill),
+    });
 }
 
 export function skillInstructionsOpener(
@@ -123,9 +148,36 @@ export function SkillChipPopover(props: {
   label: string;
   description: string | null | undefined;
   copyMarkdown?: string | undefined;
-  onViewInstructions: (() => void) | undefined;
+  onOpen?: (() => void) | undefined;
+  onViewInstructions?: (() => void) | undefined;
 }) {
   const gt = useGT();
+  if (props.onOpen) {
+    const chip = (
+      <ContextChip
+        kind="skill"
+        render={<button type="button" />}
+        onClick={props.onOpen}
+        aria-label={gt`Inspect skill ${{ label: props.label }}`}
+        contentEditable={false}
+        spellCheck={false}
+        data-markdown-copy={props.copyMarkdown}
+        data-skill-chip=""
+      >
+        <SkillChipIcon />
+        <ContextChipLabel>{props.label}</ContextChipLabel>
+      </ContextChip>
+    );
+    const tooltip = props.description ? (
+      <div className="max-w-xs space-y-1">
+        <p className="font-medium">{props.label}</p>
+        <p className="text-muted-foreground">{props.description}</p>
+      </div>
+    ) : (
+      props.label
+    );
+    return <SharedTooltipTrigger render={chip} label={tooltip} />;
+  }
   return (
     <ContextChipPopover
       kind="skill"

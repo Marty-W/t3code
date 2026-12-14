@@ -1833,6 +1833,16 @@ function OpenCommandPaletteDialog(props: {
         useRightPanelStore.getState().open(threadRef, "subagents");
       },
     });
+    actionItems.push({
+      kind: "action",
+      value: "action:open-thread-skills",
+      searchTerms: ["skills", "instructions", "mute", "quote", "panel", "drawer"],
+      title: gt`Open skills panel`,
+      icon: <BookOpenIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useRightPanelStore.getState().open(threadRef, "skills");
+      },
+    });
   }
 
   if (activeThread !== null && canShareActiveThreadWithGuest) {

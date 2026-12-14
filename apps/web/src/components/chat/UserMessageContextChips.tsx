@@ -59,6 +59,7 @@ import { createContextPresentationRegistry } from "../contextPresentationRegistr
 import type { ChatMarkdownContextReference } from "../ChatMarkdown";
 import {
   SkillChipPopover,
+  skillInspectOpener,
   skillInstructionsOpener,
   skillPopoverDescription,
 } from "./SkillInlineText";
@@ -190,6 +191,7 @@ function UserMessageSkillChip(props: {
       label={props.record.label || props.record.name}
       description={skill ? skillPopoverDescription(skill) : null}
       copyMarkdown={props.copyMarkdown}
+      onOpen={skillInspectOpener(threadRef, skill ?? { name: props.record.name })}
       onViewInstructions={skillInstructionsOpener(threadRef, skill)}
     />
   );
