@@ -23,13 +23,19 @@ const INLINE_CONTAINER_TYPES = new Set([
   "tableCell",
 ]);
 
-const SKIPPED_NODE_TYPES = new Set([
-  "definition",
-  "image",
-  "imageReference",
-  "html",
-  "thematicBreak",
-]);
+const SKIPPED_NODE_TYPES = new Set(["definition", "image", "imageReference", "thematicBreak"]);
+
+const GITHUB_ALERT_TAG = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?=\r?\n|\s|$)/i;
+const FOOTNOTE_BACKREF = /\u21a9(?:\ufe0e|\ufe0f)?(?:\d+)?/g;
+const HTML_MARKUP = /<!--[\s\S]*?-->|<[^>]+>/g;
+
+function stripHtmlTagsPreservingLines(raw: string): string {
+  return raw.replace(HTML_MARKUP, (segment) => segment.replace(/[^\r\n]/g, " "));
+}
+
+function titleCaseAlertKind(kind: string): string {
+  return kind.charAt(0).toUpperCase() + kind.slice(1).toLowerCase();
+}
 
 export interface MarkdownFileAnnotationMatch {
   readonly startLine: number;
@@ -123,10 +129,12 @@ function buildRenderedTextStream(
   source: string,
   rawLines: ReadonlyArray<string>,
   maxLineNumber: number,
+  stripUnparsedEmphasis = false,
 ): NormalizedTextStream {
   const stream = createStreamBuilder();
+  const footnoteNumbers = new Map<string, number>();
 
-  const visit = (node: MarkdownAstNode) => {
+  const visit = (node: MarkdownAstNode, isAlertOpeningText = false) => {
     if (SKIPPED_NODE_TYPES.has(node.type)) {
       return;
     }
@@ -138,8 +146,29 @@ function buildRenderedTextStream(
       stream.appendSpace(nodeStartLine ?? 1);
       return;
     }
+    if (node.type === "html") {
+      stream.appendText(stripHtmlTagsPreservingLines(node.value), nodeStartLine ?? 1);
+      return;
+    }
+    if (node.type === "footnoteReference") {
+      const id = node.identifier.toLowerCase();
+      let number = footnoteNumbers.get(id);
+      if (number === undefined) {
+        number = footnoteNumbers.size + 1;
+        footnoteNumbers.set(id, number);
+      }
+      stream.appendText(String(number), nodeStartLine ?? 1);
+      return;
+    }
     if (node.type === "text" || node.type === "inlineCode") {
-      stream.appendText(node.value, nodeStartLine ?? 1);
+      let value = node.value;
+      if (isAlertOpeningText && node.type === "text") {
+        value = value.replace(GITHUB_ALERT_TAG, (_, kind: string) => titleCaseAlertKind(kind));
+      }
+      if (stripUnparsedEmphasis && node.type === "text") {
+        value = value.replace(/\*\*|__|~~/g, "");
+      }
+      stream.appendText(value, nodeStartLine ?? 1);
       return;
     }
     if (node.type === "code") {
@@ -148,8 +177,20 @@ function buildRenderedTextStream(
     }
     if ("children" in node) {
       const inline = INLINE_CONTAINER_TYPES.has(node.type);
-      for (const child of node.children) {
-        visit(child);
+      const alertFirstParagraph =
+        node.type === "blockquote" &&
+        node.children[0]?.type === "paragraph" &&
+        node.children[0].children[0]?.type === "text" &&
+        GITHUB_ALERT_TAG.test(node.children[0].children[0].value);
+      for (let index = 0; index < node.children.length; index += 1) {
+        const child = node.children[index]!;
+        if (alertFirstParagraph && index === 0 && child.type === "paragraph") {
+          for (let childIndex = 0; childIndex < child.children.length; childIndex += 1) {
+            visit(child.children[childIndex]!, childIndex === 0);
+          }
+        } else {
+          visit(child, false);
+        }
         if (!inline) {
           stream.appendSpace(child.position?.end.line ?? node.position?.end.line ?? 1);
         }
@@ -208,7 +249,7 @@ export function findMarkdownFileAnnotationMatches(
   selectedText: string,
   definitions = "",
 ): ReadonlyArray<MarkdownFileAnnotationMatch> {
-  const query = selectedText.trim().replace(/\s+/g, " ");
+  const query = selectedText.replace(FOOTNOTE_BACKREF, " ").trim().replace(/\s+/g, " ");
   if (query.length === 0) {
     return [];
   }
@@ -226,12 +267,21 @@ export function findMarkdownFileAnnotationMatches(
     return [];
   }
 
-  const resolvedResult =
-    astResult.ranges.length > 0
-      ? astResult
-      : searchNormalizedStream(buildRawTextStream(source), query);
-  if (resolvedResult.kind === "too-many") {
-    return [];
+  let resolvedResult: StreamSearchResult = astResult;
+  if (resolvedResult.ranges.length === 0) {
+    resolvedResult = searchNormalizedStream(
+      buildRenderedTextStream(parseSource, rawLines, rawLines.length, true),
+      query,
+    );
+    if (resolvedResult.kind === "too-many") {
+      return [];
+    }
+  }
+  if (resolvedResult.ranges.length === 0) {
+    resolvedResult = searchNormalizedStream(buildRawTextStream(source), query);
+    if (resolvedResult.kind === "too-many") {
+      return [];
+    }
   }
 
   const matches: MarkdownFileAnnotationMatch[] = [];

@@ -37,7 +37,8 @@ export interface MarkdownAnnotationSubmission {
 
 type MarkdownSelectionRowRange =
   | { readonly startRow: number; readonly endRow: number }
-  | "footnotes";
+  | "footnotes"
+  | "all";
 
 type MarkdownAnnotationMode =
   | { readonly kind: "actions" }
@@ -45,6 +46,7 @@ type MarkdownAnnotationMode =
       readonly kind: "pick-match";
       readonly intent: "quote" | "comment";
       readonly matches: ReadonlyArray<MarkdownFileAnnotationMatch>;
+      readonly note: string;
     }
   | {
       readonly kind: "compose";
@@ -56,6 +58,7 @@ type MarkdownAnnotationMode =
 interface CapturedMarkdownSelection {
   readonly placement: FileSelectionPlacement;
   readonly selectedText: string;
+  readonly fallbackText: string | null;
   readonly rowRange: MarkdownSelectionRowRange;
 }
 
@@ -113,6 +116,40 @@ function resolveSelectionRowRange(
   return { startRow: minRow, endRow: maxRow };
 }
 
+function unwrapMarkdownCopySnippet(raw: string): string {
+  const trimmed = raw.trim();
+  const codeMatch = /^`+([\s\S]+?)`+$/.exec(trimmed);
+  if (codeMatch?.[1]) return codeMatch[1];
+  const linkMatch = /^\[([^\]]+)\]\([^)]+\)$/.exec(trimmed);
+  if (linkMatch?.[1]) return linkMatch[1];
+  return trimmed;
+}
+
+function extractMarkdownCopyFallbackText(range: Range): string | null {
+  const fragment = range.cloneContents();
+  const copyElements = fragment.querySelectorAll<HTMLElement>("[data-markdown-copy]");
+  if (copyElements.length === 0) return null;
+  for (const element of copyElements) {
+    const raw = element.getAttribute("data-markdown-copy");
+    if (raw) {
+      element.textContent = unwrapMarkdownCopySnippet(raw);
+    }
+  }
+  const text = fragment.textContent ?? "";
+  return text.trim().length > 0 ? text : null;
+}
+
+function isWholePreviewSelected(range: Range, container: HTMLElement): boolean {
+  const list = container.firstElementChild;
+  if (!list) return false;
+  const listRange = container.ownerDocument.createRange();
+  listRange.selectNode(list);
+  return (
+    range.compareBoundaryPoints(Range.START_TO_START, listRange) <= 0 &&
+    range.compareBoundaryPoints(Range.END_TO_END, listRange) >= 0
+  );
+}
+
 function captureMarkdownSelection(
   container: HTMLElement,
   view: Window,
@@ -134,7 +171,9 @@ function captureMarkdownSelection(
   const selectedText = browserSelection.toString();
   if (selectedText.trim().length === 0) return null;
 
-  const rowRange = resolveSelectionRowRange(range, container, footnotesItemIndex);
+  const rowRange = isWholePreviewSelected(range, container)
+    ? "all"
+    : resolveSelectionRowRange(range, container, footnotesItemIndex);
   if (rowRange === null) return null;
 
   const bounds = container.getBoundingClientRect();
@@ -145,7 +184,12 @@ function captureMarkdownSelection(
   );
   if (!placement) return null;
 
-  return { placement, selectedText, rowRange };
+  return {
+    placement,
+    selectedText,
+    fallbackText: extractMarkdownCopyFallbackText(range),
+    rowRange,
+  };
 }
 
 function resolveSelectionMatches(
@@ -153,25 +197,35 @@ function resolveSelectionMatches(
   definitions: string,
   rowRange: MarkdownSelectionRowRange,
   selectedText: string,
+  fallbackText: string | null,
 ): ReadonlyArray<MarkdownFileAnnotationMatch> {
   if (chunks.length === 0) return [];
-  if (rowRange === "footnotes") {
-    return findMarkdownFileAnnotationMatches(
-      joinMarkdownChunks(chunks),
-      1,
-      selectedText,
-      definitions,
-    );
+  if (rowRange === "all") {
+    const fullText = joinMarkdownChunks(chunks);
+    const lines = fullText.replace(/\r\n?/g, "\n").split("\n");
+    const endLine = Math.max(1, lines.length);
+    const preview = (lines[0] ?? "").trim().slice(0, 120);
+    return [{ startLine: 1, endLine, preview }];
   }
-  const chunkStartLines = computeMarkdownChunkStartLines(chunks);
-  const startRow = Math.max(0, Math.min(rowRange.startRow, chunks.length - 1));
-  const endRow = Math.max(startRow, Math.min(rowRange.endRow, chunks.length - 1));
-  const source =
-    startRow === endRow
-      ? chunks[startRow]!.text
-      : joinMarkdownChunks(chunks.slice(startRow, endRow + 1));
-  const startLine = chunkStartLines[startRow] ?? 1;
-  return findMarkdownFileAnnotationMatches(source, startLine, selectedText, definitions);
+  const runSearch = (query: string) => {
+    if (rowRange === "footnotes") {
+      return findMarkdownFileAnnotationMatches(joinMarkdownChunks(chunks), 1, query, definitions);
+    }
+    const chunkStartLines = computeMarkdownChunkStartLines(chunks);
+    const startRow = Math.max(0, Math.min(rowRange.startRow, chunks.length - 1));
+    const endRow = Math.max(startRow, Math.min(rowRange.endRow, chunks.length - 1));
+    const source =
+      startRow === endRow
+        ? chunks[startRow]!.text
+        : joinMarkdownChunks(chunks.slice(startRow, endRow + 1));
+    const startLine = chunkStartLines[startRow] ?? 1;
+    return findMarkdownFileAnnotationMatches(source, startLine, query, definitions);
+  };
+  const primary = runSearch(selectedText);
+  if (primary.length > 0 || !fallbackText || fallbackText === selectedText) {
+    return primary;
+  }
+  return runSearch(fallbackText);
 }
 
 export function MarkdownSelectionToolbar({
@@ -235,11 +289,33 @@ export function MarkdownSelectionToolbar({
     textareaRef.current?.focus({ preventScroll: true });
   }, [isComposingNote]);
 
+  const isInteractiveMode = selection !== null && selection.mode.kind !== "actions";
+  const readIsInteractiveMode = useEffectEvent(() => isInteractiveMode);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes interactive pick/compose dialogs on outside pointer down without losing drafts to scroll or blur
+  useEffect(() => {
+    if (!isInteractiveMode) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && toolbarRef.current?.contains(target)) return;
+      actionsRef.current?.cancel();
+      setActiveSelection(null);
+    };
+    view.document.addEventListener("pointerdown", handlePointerDown, true);
+    return () => {
+      view.document.removeEventListener("pointerdown", handlePointerDown, true);
+    };
+  }, [isInteractiveMode, view]);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes pointer, scroll, keyboard, and selection events on the rendered Markdown container
   useEffect(() => {
     if (!container) return;
-    const clear = () => setActiveSelection(null);
+    const clear = () => {
+      if (readIsInteractiveMode()) return;
+      setActiveSelection(null);
+    };
     const update = () => {
+      if (readIsInteractiveMode()) return;
       const next = readSelection();
       setActiveSelection(
         next ? { container, resetKey, captured: next, mode: { kind: "actions" } } : null,
@@ -287,6 +363,7 @@ export function MarkdownSelectionToolbar({
       definitions,
       captured.rowRange,
       captured.selectedText,
+      captured.fallbackText,
     );
     if (matches.length === 0) {
       dismiss();
@@ -312,7 +389,7 @@ export function MarkdownSelectionToolbar({
     setActiveSelection({
       ...selection,
       captured,
-      mode: { kind: "pick-match", intent, matches },
+      mode: { kind: "pick-match", intent, matches, note: "" },
     });
   };
 
@@ -411,7 +488,7 @@ export function MarkdownSelectionToolbar({
                     }
                     setActiveSelection({
                       ...selection,
-                      mode: { kind: "compose", match, matches: mode.matches, note: "" },
+                      mode: { kind: "compose", match, matches: mode.matches, note: mode.note },
                     });
                   }}
                 >
@@ -438,7 +515,12 @@ export function MarkdownSelectionToolbar({
                 onClick={() =>
                   setActiveSelection({
                     ...selection,
-                    mode: { kind: "pick-match", intent: "comment", matches: mode.matches },
+                    mode: {
+                      kind: "pick-match",
+                      intent: "comment",
+                      matches: mode.matches,
+                      note: mode.note,
+                    },
                   })
                 }
               >

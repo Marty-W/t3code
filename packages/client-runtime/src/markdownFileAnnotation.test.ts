@@ -246,4 +246,53 @@ describe("findMarkdownFileAnnotationMatches", () => {
     expect(findMarkdownFileAnnotationMatches(chunk, 5, "nonexistent passage")).toEqual([]);
     expect(findMarkdownFileAnnotationMatches(chunk, 5, "   \n\t  ")).toEqual([]);
   });
+
+  it("includes HTML block text alongside prose when resolving duplicate passages", () => {
+    const chunk = [
+      "<p>Release checklist</p>",
+      "",
+      "See Release checklist below.",
+      "",
+      "<details open><summary>Notes</summary>",
+      "Alpha appears inside details.",
+      "</details>",
+      "",
+      "Alpha appears in prose.",
+    ].join("\n");
+
+    expect(findMarkdownFileAnnotationMatches(chunk, 1, "Release checklist")).toEqual([
+      { startLine: 1, endLine: 1, preview: "<p>Release checklist</p>" },
+      { startLine: 3, endLine: 3, preview: "See Release checklist below." },
+    ]);
+    expect(findMarkdownFileAnnotationMatches(chunk, 1, "Alpha")).toEqual([
+      { startLine: 6, endLine: 6, preview: "Alpha appears inside details." },
+      { startLine: 9, endLine: 9, preview: "Alpha appears in prose." },
+    ]);
+  });
+
+  it("resolves GFM footnote references, footnote backref arrows, GitHub alerts, and CJK emphasis", () => {
+    const doc = [
+      "Deploy carefully[^1] before Friday.",
+      "",
+      "[^1]: See the runbook.",
+      "",
+      "> [!NOTE]",
+      "> Remember the backups.",
+      "",
+      "前文**文本。**后续内容",
+    ].join("\n");
+
+    expect(findMarkdownFileAnnotationMatches(doc, 1, "Deploy carefully1 before Friday.")).toEqual([
+      { startLine: 1, endLine: 1, preview: "Deploy carefully[^1] before Friday." },
+    ]);
+    expect(findMarkdownFileAnnotationMatches(doc, 1, "See the runbook. ↩")).toEqual([
+      { startLine: 3, endLine: 3, preview: "[^1]: See the runbook." },
+    ]);
+    expect(findMarkdownFileAnnotationMatches(doc, 1, "Note\n\nRemember the backups.")).toEqual([
+      { startLine: 5, endLine: 6, preview: "> [!NOTE] > Remember the backups." },
+    ]);
+    expect(findMarkdownFileAnnotationMatches(doc, 1, "前文文本。后续内容")).toEqual([
+      { startLine: 8, endLine: 8, preview: "前文**文本。**后续内容" },
+    ]);
+  });
 });
